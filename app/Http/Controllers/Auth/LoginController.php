@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,6 +38,7 @@ class LoginController extends Controller
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 60);
+            ActivityLog::record('auth.failed', "Tentativa de login com senha errada ({$credentials['email']})", properties: ['email' => $credentials['email']]);
 
             throw ValidationException::withMessages([
                 'email' => 'E-mail ou senha inválidos.',
@@ -45,12 +47,14 @@ class LoginController extends Controller
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+        ActivityLog::record('auth.login', 'Entrou no sistema');
 
         return redirect()->intended(route('dashboard'));
     }
 
     public function destroy(Request $request): RedirectResponse
     {
+        ActivityLog::record('auth.logout', 'Saiu do sistema');
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

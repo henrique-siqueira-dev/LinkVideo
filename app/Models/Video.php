@@ -19,6 +19,7 @@ class Video extends Model
         'description',
         'genre',
         'age_rating',
+        'price_cents',
         'cover_path',
         'video_path',
         'video_original_name',
@@ -34,6 +35,7 @@ class Video extends Model
             'age_rating' => AgeRating::class,
             'video_size' => 'integer',
             'duration' => 'integer',
+            'price_cents' => 'integer',
         ];
     }
 
@@ -93,6 +95,33 @@ class Video extends Model
     public function formattedSize(): string
     {
         return Bytes::human($this->video_size);
+    }
+
+    public function coverSize(): int
+    {
+        try {
+            return Storage::disk('local')->size($this->cover_path);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /** Espaço que o vídeo ocupa no servidor (arquivo de vídeo + capa). */
+    public function diskUsage(): int
+    {
+        return $this->video_size + $this->coverSize();
+    }
+
+    public function formattedDiskUsage(): string
+    {
+        return Bytes::human($this->diskUsage());
+    }
+
+    /** Espaço total ocupado por todos os vídeos e capas. */
+    public static function totalDiskUsage(): int
+    {
+        return (int) static::sum('video_size')
+            + static::query()->get(['cover_path'])->sum(fn (self $video) => $video->coverSize());
     }
 
     /** Dados usados pelo modal do player (Alpine.js). */

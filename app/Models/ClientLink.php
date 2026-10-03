@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\Money;
+use App\Support\UserAgent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
@@ -13,7 +15,7 @@ use Illuminate\Support\Str;
  */
 class ClientLink extends Model
 {
-    protected $fillable = ['video_id', 'user_id', 'token'];
+    protected $fillable = ['video_id', 'user_id', 'token', 'client_name', 'client_phone', 'notes', 'price_cents'];
 
     protected $hidden = ['device_hash'];
 
@@ -24,15 +26,25 @@ class ClientLink extends Model
             'last_viewed_at' => 'datetime',
             'revoked_at' => 'datetime',
             'views' => 'integer',
+            'price_cents' => 'integer',
         ];
     }
 
-    public static function generateFor(Video $video, User $user): self
+    /** Cadastra o cliente do vídeo e gera o link dele. */
+    public static function generateFor(Video $video, User $user, array $client = []): self
     {
         return $video->clientLinks()->create([
+            ...$client,
             'user_id' => $user->id,
             'token' => Str::random(40),
         ]);
+    }
+
+    /** Troca o link do cliente: o endereço antigo para de funcionar e o aparelho é liberado. */
+    public function regenerate(): void
+    {
+        $this->token = Str::random(40);
+        $this->release();
     }
 
     public function video(): BelongsTo
@@ -48,6 +60,58 @@ class ClientLink extends Model
     public function url(): string
     {
         return route('client.show', $this->token);
+    }
+
+    public function firstName(): ?string
+    {
+        return $this->client_name ? Str::before(trim($this->client_name), ' ') : null;
+    }
+
+    /** Só os dígitos do WhatsApp, com DDI 55 quando o número for brasileiro sem DDI. */
+    public function phoneDigits(): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $this->client_phone);
+
+        if ($digits === '') {
+            return null;
+        }
+
+        return in_array(strlen($digits), [10, 11], true) ? '55'.$digits : $digits;
+    }
+
+    public function formattedPhone(): ?string
+    {
+        $digits = $this->phoneDigits();
+
+        if ($digits && preg_match('/^55(\d{2})(\d{4,5})(\d{4})$/', $digits, $m)) {
+            return "({$m[1]}) {$m[2]}-{$m[3]}";
+        }
+
+        return $this->client_phone;
+    }
+
+    /** Mensagem que vai com o link (modelo editável em Configurações). */
+    public function whatsappMessage(): string
+    {
+        $template = (string) Setting::get('whatsapp_template');
+
+        // Sem valor cadastrado, a linha com {valor} sai da mensagem.
+        if (! $this->price_cents) {
+            $template = preg_replace('/^.*\{valor\}.*(\R|$)/mu', '', $template);
+        }
+
+        return trim(strtr($template, [
+            '{nome}' => $this->firstName() ?? 'cliente',
+            '{video}' => $this->video->title,
+            '{link}' => $this->url(),
+            '{valor}' => $this->price_cents ? Money::format($this->price_cents) : '',
+        ]));
+    }
+
+    /** Link do WhatsApp com a mensagem pronta (direto para o número do cliente, se houver). */
+    public function whatsappUrl(): string
+    {
+        return 'https://wa.me/'.($this->phoneDigits() ?? '').'?text='.rawurlencode($this->whatsappMessage());
     }
 
     public function cookieName(): string
@@ -125,40 +189,13 @@ class ClientLink extends Model
         return match (true) {
             $this->isRevoked() => 'Desativado',
             $this->isClaimed() => 'Em uso',
-            default => 'Aguardando o cliente abrir',
+            default => 'Aguardando abrir',
         };
     }
 
     /** Descrição curta do aparelho de quem abriu, a partir do user agent. */
     public function deviceLabel(): ?string
     {
-        $agent = (string) $this->claimed_user_agent;
-
-        if ($agent === '') {
-            return null;
-        }
-
-        $browser = match (true) {
-            str_contains($agent, 'WhatsApp') => 'WhatsApp',
-            str_contains($agent, 'Instagram') => 'Instagram',
-            str_contains($agent, 'FBAN') || str_contains($agent, 'FBAV') => 'Facebook',
-            str_contains($agent, 'Edg/') => 'Edge',
-            str_contains($agent, 'Chrome/') || str_contains($agent, 'CriOS') => 'Chrome',
-            str_contains($agent, 'Firefox/') || str_contains($agent, 'FxiOS') => 'Firefox',
-            str_contains($agent, 'Safari/') => 'Safari',
-            default => 'Navegador',
-        };
-
-        $system = match (true) {
-            str_contains($agent, 'iPhone') => 'iPhone',
-            str_contains($agent, 'iPad') => 'iPad',
-            str_contains($agent, 'Android') => 'Android',
-            str_contains($agent, 'Windows') => 'Windows',
-            str_contains($agent, 'Mac OS X') => 'Mac',
-            str_contains($agent, 'Linux') => 'Linux',
-            default => null,
-        };
-
-        return $system ? "{$browser} · {$system}" : $browser;
+        return UserAgent::label($this->claimed_user_agent);
     }
 }

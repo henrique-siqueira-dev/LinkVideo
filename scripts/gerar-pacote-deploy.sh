@@ -42,7 +42,7 @@ npm run build --silent >/dev/null
 echo "2/4 Copiando o projeto..."
 rsync -a ./ "$BUILD/sistema/" \
   --exclude='.git/' --exclude='.claude/' --exclude='node_modules/' --exclude='tests/' \
-  --exclude='deploy/' --exclude='scripts/' --exclude='database/sql/' --exclude='database/database.sqlite' \
+  --exclude='deploy/' --exclude='docs/' --exclude='scripts/' --exclude='database/sql/' --exclude='database/database.sqlite' \
   --exclude='.env' --exclude='.env.*' --exclude='.phpunit*' --exclude='phpunit.xml' \
   --exclude='public/hot' --exclude='public/storage' \
   --exclude='storage/logs/*.log' --exclude='storage/framework/sessions/*' --exclude='storage/framework/views/*' \
@@ -77,40 +77,27 @@ if [[ -n "$PREV" ]]; then
   find "$UPD/linkvideo" -type d -empty -delete 2>/dev/null || true
   mkdir -p "$UPD/linkvideo"
 
-  # migrations novas: gera o SQL das tabelas criadas desde o pacote anterior
-  NEW_MIGS=()
-  for f in database/migrations/*.php; do
-    [[ -f "$PREV/$SYS/$f" ]] || NEW_MIGS+=("$(basename "$f" .php)")
-  done
-  if (( ${#NEW_MIGS[@]} )); then
-    BIN="/Applications/XAMPP/xamppfiles/bin"; MY=("$BIN/mysql" -h 127.0.0.1 -u root)
-    "${MY[@]}" -e "DROP DATABASE IF EXISTS lv_upd_old; DROP DATABASE IF EXISTS lv_upd_new; CREATE DATABASE lv_upd_old; CREATE DATABASE lv_upd_new;"
-    for db in old new; do
-      if [[ $db == old ]]; then
-        for f in "$PREV/$SYS"/database/migrations/*.php; do
-          DB_DATABASE="lv_upd_old" DB_HOST=127.0.0.1 DB_USERNAME=root DB_PASSWORD= "$PHP" artisan migrate --force -q --path="database/migrations/$(basename "$f")"
-        done
-      else
-        DB_DATABASE="lv_upd_new" DB_HOST=127.0.0.1 DB_USERNAME=root DB_PASSWORD= "$PHP" artisan migrate --force -q
-      fi
+  # migrations novas desde a última publicação: SQL gerado pelo próprio Laravel
+  # (comando linkvideo:sql-atualizacao) contra um banco com as migrations do servidor
+  NEW_MIGS=0
+  for f in database/migrations/*.php; do [[ -f "$PREV/$SYS/$f" ]] || NEW_MIGS=1; done
+  if (( NEW_MIGS )); then
+    MY=("/Applications/XAMPP/xamppfiles/bin/mysql" -h 127.0.0.1 -u root)
+    DBENV=(env APP_ENV=local DB_HOST=127.0.0.1 DB_USERNAME=root DB_PASSWORD= DB_DATABASE=lv_upd_old)
+    "${MY[@]}" -e "DROP DATABASE IF EXISTS lv_upd_old; CREATE DATABASE lv_upd_old CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+    for f in "$PREV/$SYS"/database/migrations/*.php; do
+      "${DBENV[@]}" "$PHP" artisan migrate --force -q --path="database/migrations/$(basename "$f")"
     done
-    NEW_TABLES=$(comm -13 <("${MY[@]}" -N -e "SHOW TABLES" lv_upd_old | sort) <("${MY[@]}" -N -e "SHOW TABLES" lv_upd_new | sort))
     {
       echo "-- linkVideo: atualização do banco (gerado em $(date '+%d/%m/%Y %H:%M'))"
       echo "-- Como usar: phpMyAdmin > selecione o banco do sistema > Importar."
-      echo "-- Pode ser importado mais de uma vez sem problema."
+      echo "-- Importe UMA vez. Se aparecer 'Duplicate column' ou 'already exists', ela já tinha sido aplicada."
       echo
-      if [[ -n "$NEW_TABLES" ]]; then
-        # CREATE TABLE IF NOT EXISTS: pode importar de novo sem apagar dados
-        "$BIN/mysqldump" -h 127.0.0.1 -u root --no-data --skip-dump-date --no-tablespaces --skip-add-drop-table lv_upd_new $NEW_TABLES \
-          | sed -E 's/^CREATE TABLE `/CREATE TABLE IF NOT EXISTS `/; s/ AUTO_INCREMENT=[0-9]+//'
-      fi
-      for m in "${NEW_MIGS[@]}"; do
-        echo "INSERT INTO \`migrations\` (\`migration\`, \`batch\`) SELECT * FROM (SELECT '$m' AS m, COALESCE(MAX(\`batch\`), 0) + 1 AS b FROM \`migrations\`) AS nova WHERE NOT EXISTS (SELECT 1 FROM \`migrations\` WHERE \`migration\` = '$m');"
-      done
+      echo "SET NAMES utf8mb4;"
+      echo
+      "${DBENV[@]}" "$PHP" artisan linkvideo:sql-atualizacao
     } > "$UPD/banco.sql"
-    "${MY[@]}" -e "DROP DATABASE lv_upd_old; DROP DATABASE lv_upd_new;"
-    [[ -n "$NEW_TABLES" ]] || echo "ATENÇÃO: há migrations novas que não criam tabelas; confira $UPD/banco.sql manualmente."
+    "${MY[@]}" -e "DROP DATABASE lv_upd_old;"
   fi
   echo "Atualização: $UPD ($(find "$UPD/linkvideo" -type f | wc -l | tr -d ' ') arquivos alterados)"
 fi

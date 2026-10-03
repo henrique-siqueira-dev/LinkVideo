@@ -1,7 +1,9 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 import { videoUploader } from './video-uploader';
-import { clientLinkModal, copyButton } from './client-links';
+import { copyButton } from './client-links';
+import './money';
+import { barChart } from './charts';
 
 /**
  * Modal do player: qualquer botão "Assistir" chama $store.player.open(video).
@@ -20,6 +22,9 @@ Alpine.store('player', {
     },
 });
 
+// Janela do olhinho (senha para mostrar os valores em dinheiro).
+Alpine.store('finance', { open: false });
+
 Alpine.data('coverPreview', (initialUrl = null) => ({
     url: initialUrl,
 
@@ -32,8 +37,8 @@ Alpine.data('coverPreview', (initialUrl = null) => ({
 }));
 
 Alpine.data('videoUploader', videoUploader);
-Alpine.data('clientLinkModal', clientLinkModal);
 Alpine.data('copyButton', copyButton);
+Alpine.data('barChart', barChart);
 
 window.Alpine = Alpine;
 Alpine.start();

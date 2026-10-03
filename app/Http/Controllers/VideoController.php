@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\AgeRating;
 use App\Enums\Genre;
 use App\Http\Requests\VideoRequest;
+use App\Models\ActivityLog;
 use App\Models\Video;
 use App\Support\Bytes;
 use App\Support\ChunkedUpload;
+use App\Support\Finance;
+use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -24,6 +27,10 @@ class VideoController extends Controller
             'filters' => $filters,
             'genres' => Genre::options(),
             'ratings' => AgeRating::options(),
+            'storage' => [
+                'used' => Bytes::human(Video::totalDiskUsage()),
+                'count' => Video::count(),
+            ],
         ]);
     }
 
@@ -38,6 +45,7 @@ class VideoController extends Controller
 
         $video = Video::create([
             ...$request->safe()->only(['title', 'description', 'genre', 'age_rating', 'duration']),
+            'price_cents' => Money::parse($request->validated('price')),
             'user_id' => $request->user()->id,
             'cover_path' => $request->file('cover')->store('covers', 'local'),
             'video_path' => $upload['path'],
@@ -45,6 +53,8 @@ class VideoController extends Controller
             'video_size' => $upload['size'],
             'video_original_name' => $upload['original_name'],
         ]);
+
+        ActivityLog::record('video.created', "Cadastrou o vídeo “{$video->title}” ({$video->formattedSize()})", $video);
 
         return redirect()->route('videos.index')->with('success', "Vídeo “{$video->title}” cadastrado com sucesso.");
     }
@@ -58,6 +68,11 @@ class VideoController extends Controller
     {
         $data = $request->safe()->only(['title', 'description', 'genre', 'age_rating']);
         $oldFiles = [];
+
+        // Com os valores ocultos o campo vem vazio: em branco mantém o valor atual.
+        if ($request->filled('price') || Finance::visible()) {
+            $data['price_cents'] = Money::parse($request->validated('price'));
+        }
 
         if ($request->filled('video_token')) {
             $upload = $uploads->claim($request->validated('video_token'), $request->user()->id);
@@ -77,15 +92,25 @@ class VideoController extends Controller
             $data['cover_path'] = $request->file('cover')->store('covers', 'local');
         }
 
-        $video->update($data);
+        $video->fill($data);
+        $changes = array_values(array_intersect(array_keys($video->getDirty()), ['title', 'description', 'genre', 'age_rating', 'price_cents']));
+        $video->save();
         Storage::disk('local')->delete($oldFiles);
+
+        $extra = array_filter([
+            isset($data['video_path']) ? 'trocou o arquivo de vídeo' : null,
+            isset($data['cover_path']) ? 'trocou a capa' : null,
+        ]);
+        ActivityLog::record('video.updated', "Editou o vídeo “{$video->title}”".($extra ? ' e '.implode(' e ', $extra) : ''), $video, array_filter(['campos' => $changes]));
 
         return redirect()->route('videos.index')->with('success', "Vídeo “{$video->title}” atualizado.");
     }
 
     public function destroy(Video $video): RedirectResponse
     {
+        $clients = $video->clientLinks()->count();
         $video->delete();
+        ActivityLog::record('video.deleted', "Excluiu o vídeo “{$video->title}”".($clients ? " e os links de {$clients} cliente(s)" : ''), $video);
 
         return redirect()->route('videos.index')->with('success', "Vídeo “{$video->title}” excluído.");
     }

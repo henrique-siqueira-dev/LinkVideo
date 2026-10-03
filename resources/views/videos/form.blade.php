@@ -64,6 +64,7 @@
                     @error('description') <p class="field-error">{{ $message }}</p> @enderror
                 </div>
 
+                <div class="grid gap-5 sm:grid-cols-2">
                 <div>
                     <label for="genre" class="field-label">Tipo</label>
                     <select id="genre" name="genre" required class="field-input">
@@ -73,6 +74,18 @@
                         @endforeach
                     </select>
                     @error('genre') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    @php $financeVisible = \App\Support\Finance::visible(); @endphp
+                    <label for="price" class="field-label">Valor de venda (R$)</label>
+                    <input id="price" name="price" data-money inputmode="numeric" maxlength="15" class="field-input"
+                           value="{{ old('price', $financeVisible && $video->price_cents ? \App\Support\Money::plain($video->price_cents) : '') }}"
+                           placeholder="{{ $editing && ! $financeVisible && $video->price_cents ? 'oculto · em branco mantém' : '0,00' }}">
+                    @error('price') <p class="field-error">{{ $message }}</p> @enderror
+                    @if ($editing && ! $financeVisible && $video->price_cents)
+                        <p class="mt-1 text-xs text-zinc-500">Valor oculto. Clique em “Valores ocultos” no menu para ver.</p>
+                    @endif
+                </div>
                 </div>
 
                 <fieldset>

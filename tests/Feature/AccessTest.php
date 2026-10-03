@@ -45,7 +45,7 @@ class AccessTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get('/dashboard')->assertOk()->assertDontSee('Gerenciar vídeos');
+        $this->actingAs($user)->get('/dashboard')->assertOk()->assertDontSee('Financeiro')->assertDontSee('Usuários');
         $this->actingAs($user)->get('/videos')->assertForbidden();
         $this->actingAs($user)->get('/videos/create')->assertForbidden();
         $this->actingAs($user)->post('/uploads/chunk')->assertForbidden();
@@ -55,7 +55,7 @@ class AccessTest extends TestCase
     {
         $master = User::factory()->master()->create();
 
-        $this->actingAs($master)->get('/dashboard')->assertOk()->assertSee('Gerenciar vídeos');
+        $this->actingAs($master)->get('/dashboard')->assertOk()->assertSee('Financeiro')->assertSee('Usuários')->assertSee('Configurações');
         $this->actingAs($master)->get('/videos')->assertOk();
         $this->actingAs($master)->get('/videos/create')->assertOk()->assertSee('Classificação indicativa');
     }

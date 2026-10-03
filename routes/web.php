@@ -1,10 +1,16 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClientLinkController;
+use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\ClientViewController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\FinanceVisibilityController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\MemberController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UploadController;
 use App\Http\Controllers\VideoController;
 use Illuminate\Support\Facades\Route;
@@ -34,9 +40,23 @@ Route::middleware('auth')->group(function () {
         Route::resource('videos', VideoController::class)->except('show');
         Route::post('uploads/chunk', [UploadController::class, 'chunk'])->name('uploads.chunk');
 
-        Route::get('videos/{video}/links', [ClientLinkController::class, 'index'])->name('videos.links.index');
-        Route::post('videos/{video}/links', [ClientLinkController::class, 'store'])->name('videos.links.store');
-        Route::post('links/{link}/liberar', [ClientLinkController::class, 'release'])->name('links.release');
-        Route::delete('links/{link}', [ClientLinkController::class, 'destroy'])->name('links.destroy');
+        Route::get('videos/{video}/clientes', [ClientLinkController::class, 'index'])->name('videos.clients.index');
+        Route::post('videos/{video}/clientes', [ClientLinkController::class, 'store'])->name('videos.clients.store');
+        Route::put('clientes/{link}', [ClientLinkController::class, 'update'])->name('clients.update');
+        Route::post('clientes/{link}/liberar', [ClientLinkController::class, 'release'])->name('clients.release');
+        Route::delete('clientes/{link}', [ClientLinkController::class, 'destroy'])->name('clients.destroy');
+
+        Route::get('clientes', [ClientsController::class, 'index'])->name('clients.index');
+        Route::post('clientes', [ClientsController::class, 'store'])->name('clients.store');
+
+        Route::get('financeiro', FinanceController::class)->name('finance.index');
+        Route::post('valores/mostrar', [FinanceVisibilityController::class, 'show'])->middleware('throttle:20,1')->name('finance.show');
+        Route::post('valores/ocultar', [FinanceVisibilityController::class, 'hide'])->name('finance.hide');
+
+        Route::resource('usuarios', MemberController::class)->except('show')
+            ->parameters(['usuarios' => 'member'])->names('members');
+        Route::get('atividades', ActivityController::class)->name('activities.index');
+        Route::get('configuracoes', [SettingsController::class, 'edit'])->name('settings.edit');
+        Route::put('configuracoes', [SettingsController::class, 'update'])->name('settings.update');
     });
 });

@@ -6,21 +6,26 @@
                 <x-icon name="eye" class="size-4 text-amber-300" />
                 Pré-visualização do master: este acesso <strong>não consome</strong> o link do cliente.
             </p>
-            <a href="{{ route('videos.links.index', $video) }}" class="font-semibold text-amber-200 underline-offset-2 hover:underline">Voltar aos links</a>
+            <a href="{{ route('videos.clients.index', $video) }}" class="font-semibold text-amber-200 underline-offset-2 hover:underline">Voltar aos clientes</a>
         </div>
     @endif
 
-    <div class="overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-ink-700" oncontextmenu="return false">
-        <video class="aspect-video w-full bg-black" controls playsinline preload="metadata"
-               controlslist="nodownload noremoteplayback" disableremoteplayback
-               oncontextmenu="return false" draggable="false"
-               poster="{{ $coverUrl }}" src="{{ $streamUrl }}">
-            Seu navegador não suporta a reprodução deste vídeo.
-        </video>
-    </div>
+    {{-- O layout se ajusta ao formato do vídeo: horizontal ocupa a largura toda;
+         vertical (gravado no celular) fica alto e, no computador, com as informações ao lado. --}}
+    <div x-data="{ vertical: false }" :class="vertical && 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-10'">
+        <div class="overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-ink-700" oncontextmenu="return false"
+             :class="vertical ? 'mx-auto w-fit max-w-full lg:mx-0' : 'w-full'">
+            <video class="block bg-black" controls playsinline preload="metadata"
+                   controlslist="nodownload noremoteplayback" disableremoteplayback
+                   oncontextmenu="return false" draggable="false"
+                   :class="vertical ? 'h-[min(80svh,900px)] w-auto max-w-full' : 'aspect-video max-h-[80svh] w-full'"
+                   @loadedmetadata="vertical = $el.videoHeight > $el.videoWidth"
+                   poster="{{ $coverUrl }}" src="{{ $streamUrl }}">
+                Seu navegador não suporta a reprodução deste vídeo.
+            </video>
+        </div>
 
-    <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+        <div class="mt-6" :class="vertical && 'lg:mt-2'">
             <div class="flex flex-wrap items-center gap-3">
                 <x-rating-badge :rating="$video->age_rating" />
                 <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ $video->title }}</h1>
@@ -30,10 +35,16 @@
                 @if ($video->formattedDuration()) <span class="text-ink-600">•</span> {{ $video->formattedDuration() }} @endif
                 <span class="text-ink-600">•</span> {{ $video->age_rating->description() }}
             </p>
+
+            @if ($video->description)
+                <p class="mt-5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-zinc-300">{{ $video->description }}</p>
+            @endif
+
+            @if ($link->client_name)
+                <p class="mt-6 inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-zinc-400">
+                    <x-icon name="lock" class="size-3.5" /> Exibição exclusiva para <strong class="text-zinc-200">{{ $link->client_name }}</strong>
+                </p>
+            @endif
         </div>
     </div>
-
-    @if ($video->description)
-        <p class="mt-5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-zinc-300">{{ $video->description }}</p>
-    @endif
 </x-layouts.client>

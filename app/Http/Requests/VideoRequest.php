@@ -31,6 +31,7 @@ class VideoRequest extends FormRequest
             ],
             'video_token' => [$creating ? 'required' : 'nullable', 'uuid'],
             'duration' => ['nullable', 'integer', 'min:0', 'max:604800'],
+            'price' => ['nullable', 'string', 'max:20', 'regex:/^(R\$\s*)?[\d.]+(,\d{1,2})?$/'],
         ];
     }
 
@@ -44,6 +45,7 @@ class VideoRequest extends FormRequest
             'cover' => 'capa',
             'video_token' => 'vídeo',
             'duration' => 'duração',
+            'price' => 'valor',
         ];
     }
 
@@ -51,6 +53,7 @@ class VideoRequest extends FormRequest
     {
         return [
             'video_token.required' => 'Selecione o arquivo de vídeo e aguarde o envio terminar.',
+            'price.regex' => 'Informe o valor em reais (ex.: 49,90).',
         ];
     }
 }

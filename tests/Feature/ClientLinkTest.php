@@ -42,9 +42,9 @@ class ClientLinkTest extends TestCase
         ]);
     }
 
-    private function newLink(): ClientLink
+    private function newLink(string $name = 'Ana Souza', ?string $phone = '(11) 98765-4321'): ClientLink
     {
-        return ClientLink::generateFor($this->video, $this->master);
+        return ClientLink::generateFor($this->video, $this->master, ['client_name' => $name, 'client_phone' => $phone]);
     }
 
     /**
@@ -74,20 +74,38 @@ class ClientLinkTest extends TestCase
         return CookieValuePrefix::remove(decrypt($cookie->getValue(), false));
     }
 
-    public function test_master_generates_link_and_regular_user_cannot(): void
+    public function test_master_registers_client_and_regular_user_cannot(): void
     {
-        $this->actingAs($this->master)->get('/videos')->assertSee('Gerar link do cliente');
+        $this->actingAs($this->master)->get('/videos')
+            ->assertSee('Administrar clientes')->assertSee('Espaço');
 
         $this->actingAs($this->master)
-            ->postJson("/videos/{$this->video->id}/links")
-            ->assertCreated()
-            ->assertJsonStructure(['url', 'list_url']);
+            ->post("/videos/{$this->video->id}/clientes", [
+                'client_name' => 'Ana Souza',
+                'client_phone' => '(11) 98765-4321',
+                'notes' => 'Pago via Pix',
+            ])
+            ->assertRedirect("/videos/{$this->video->id}/clientes");
 
         $link = ClientLink::sole();
+        $this->assertSame('Ana Souza', $link->client_name);
         $this->assertSame(40, strlen($link->token));
         $this->assertStringEndsWith("/assistir/{$link->token}", $link->url());
+        $this->assertStringStartsWith('https://wa.me/5511987654321?text=', $link->whatsappUrl());
+        $this->assertStringContainsString(rawurlencode('Olá, Ana!'), $link->whatsappUrl());
 
-        $this->actingAs(User::factory()->create())->postJson("/videos/{$this->video->id}/links")->assertForbidden();
+        // A página mostra o link recém-gerado para copiar/enviar.
+        $this->actingAs($this->master)->get("/videos/{$this->video->id}/clientes")
+            ->assertOk()->assertSee('Ana Souza')->assertSee('(11) 98765-4321')->assertSee('Pago via Pix');
+
+        $this->actingAs($this->master)->post("/videos/{$this->video->id}/clientes", ['client_name' => ''])
+            ->assertSessionHasErrors('client_name');
+        $this->actingAs($this->master)->post("/videos/{$this->video->id}/clientes", ['client_name' => 'X', 'client_phone' => 'abc'])
+            ->assertSessionHasErrors('client_phone');
+
+        $this->actingAs(User::factory()->create())
+            ->post("/videos/{$this->video->id}/clientes", ['client_name' => 'Intruso'])->assertForbidden();
+        $this->assertSame(1, ClientLink::count());
     }
 
     public function test_opening_the_page_does_not_consume_the_link(): void
@@ -170,28 +188,64 @@ class ClientLinkTest extends TestCase
         $this->assertSame(0, $link->fresh()->views);
     }
 
-    public function test_master_can_release_and_revoke(): void
+    public function test_master_can_release_edit_with_new_link_and_delete(): void
     {
         $link = $this->newLink();
         $this->claimAsVisitor($link);
 
-        $this->actingAs($this->master)->post("/links/{$link->id}/liberar")->assertRedirect();
+        $this->actingAs($this->master)->post("/clientes/{$link->id}/liberar")->assertRedirect();
         $this->assertFalse($link->fresh()->isClaimed());
 
-        $this->actingAs($this->master)->delete("/links/{$link->id}")->assertRedirect();
+        // Editar com "gerar link novo": o endereço antigo deixa de funcionar.
+        $oldToken = $link->token;
+        auth()->logout();
+        $this->claimAsVisitor($link);
+        $this->actingAs($this->master)->put("/clientes/{$link->id}", [
+            'client_name' => 'Ana S. Lima', 'client_phone' => '', 'notes' => 'trocou de celular', 'new_link' => '1',
+        ])->assertRedirect();
+        $link->refresh();
+        $this->assertSame('Ana S. Lima', $link->client_name);
+        $this->assertNotSame($oldToken, $link->token);
+        $this->assertFalse($link->isClaimed());
+        auth()->logout();
+        $this->visit('GET', "/assistir/{$oldToken}")->assertNotFound();
+        $this->visit('GET', "/assistir/{$link->token}")->assertOk()->assertSee('Olá, Ana!');
+
+        // Editar sem link novo mantém o endereço; erro de validação vai para a janela de edição.
+        $this->actingAs($this->master)->put("/clientes/{$link->id}", ['client_name' => ''])
+            ->assertSessionHasErrorsIn('edit', 'client_name');
+
+        $this->actingAs($this->master)->delete("/clientes/{$link->id}")->assertRedirect();
+        $this->assertNull($link->fresh());
         auth()->logout();
         $this->visit('GET', "/assistir/{$link->token}")->assertNotFound()->assertSee('Link indisponível');
-        $this->visit('POST', "/assistir/{$link->token}")->assertNotFound();
     }
 
-    public function test_links_page_lists_status(): void
+    public function test_clients_page_lists_status_device_and_search(): void
     {
-        $claimed = $this->newLink();
-        $this->claimAsVisitor($claimed);
-        $this->newLink();
+        $claimed = $this->newLink('Bruno Lima', null);
+        $this->visit('POST', "/assistir/{$claimed->token}", server: [
+            'HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1',
+        ]);
+        $this->newLink('Carla Dias');
 
-        $this->actingAs($this->master)->get("/videos/{$this->video->id}/links")
-            ->assertOk()->assertSee('Em uso')->assertSee('Aguardando o cliente abrir');
+        $this->actingAs($this->master)->get("/videos/{$this->video->id}/clientes")
+            ->assertOk()
+            ->assertSee('Bruno Lima')->assertSee('Em uso')->assertSee('Safari · iPhone')
+            ->assertSee('Carla Dias')->assertSee('Aguardando abrir')
+            ->assertSee('2 clientes');
+
+        $this->actingAs($this->master)->get("/videos/{$this->video->id}/clientes?q=carla")
+            ->assertSee('Carla Dias')->assertDontSee('Bruno Lima');
+    }
+
+    public function test_watch_page_shows_who_the_link_belongs_to(): void
+    {
+        $link = $this->newLink();
+        $secret = $this->claimAsVisitor($link);
+
+        $this->visit('GET', "/assistir/{$link->token}", $link, $secret)
+            ->assertOk()->assertSee('Exibição exclusiva para')->assertSee('Ana Souza');
     }
 
     public function test_deleting_video_removes_its_links(): void

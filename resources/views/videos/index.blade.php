@@ -1,9 +1,8 @@
 <x-layouts.app title="Gerenciar vídeos">
-<div x-data="clientLinkModal()">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">Gerenciar vídeos</h1>
-            <p class="mt-1 text-sm text-zinc-400">Cadastre, edite e remova os vídeos do repositório.</p>
+            <p class="mt-1 text-sm text-zinc-400">Cadastre os vídeos e administre os clientes de cada um.</p>
         </div>
         <a href="{{ route('videos.create') }}" class="btn btn-primary self-start sm:self-auto">
             <x-icon name="plus" class="size-4" /> Novo vídeo
@@ -15,22 +14,32 @@
     </div>
 
     <div class="card mt-6 overflow-hidden">
+        @if ($storage['count'] > 0)
+            <div class="flex items-center gap-2 border-b border-ink-700 bg-ink-850/60 px-4 py-2.5 text-xs text-zinc-400">
+                <x-icon name="database" class="size-4 text-brand-400" />
+                Espaço usado no servidor pelos vídeos e capas:
+                <strong class="text-zinc-200">{{ $storage['used'] }}</strong>
+                <span class="text-zinc-600">({{ $storage['count'] }} {{ $storage['count'] === 1 ? 'vídeo' : 'vídeos' }})</span>
+            </div>
+        @endif
+
         @if ($videos->isEmpty())
             <div class="px-6 py-14 text-center text-sm text-zinc-400">
                 {{ array_filter($filters) ? 'Nenhum vídeo encontrado com esses filtros.' : 'Nenhum vídeo cadastrado ainda.' }}
             </div>
         @else
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[820px] text-left text-sm">
+                <table class="w-full min-w-[960px] text-left text-sm">
                     <thead class="border-b border-ink-700 bg-ink-850 text-xs uppercase tracking-wide text-zinc-500">
                         <tr>
                             <th class="px-4 py-3 font-semibold">Vídeo</th>
                             <th class="px-4 py-3 font-semibold">Tipo</th>
                             <th class="px-4 py-3 font-semibold">Classif.</th>
+                            <th class="px-4 py-3 font-semibold">Valor</th>
                             <th class="hidden px-4 py-3 font-semibold xl:table-cell">Duração</th>
-                            <th class="hidden px-4 py-3 font-semibold xl:table-cell">Tamanho</th>
-                            <th class="px-4 py-3 font-semibold">Cadastro</th>
-                            <th class="px-4 py-3 font-semibold">Links</th>
+                            <th class="px-4 py-3 font-semibold">Espaço</th>
+                            <th class="hidden px-4 py-3 font-semibold lg:table-cell">Cadastro</th>
+                            <th class="px-4 py-3 font-semibold">Clientes</th>
                             <th class="px-4 py-3 text-right font-semibold">Ações</th>
                         </tr>
                     </thead>
@@ -41,25 +50,26 @@
                                     <div class="flex items-center gap-3">
                                         <img src="{{ $video->coverUrl() }}" alt="" loading="lazy" class="h-14 w-10 shrink-0 rounded-md object-cover ring-1 ring-ink-700">
                                         <div class="min-w-0">
-                                            <p class="max-w-72 truncate font-semibold text-white">{{ $video->title }}</p>
-                                            <p class="max-w-72 truncate text-xs text-zinc-500">{{ $video->video_original_name }}</p>
+                                            <p class="max-w-64 truncate font-semibold text-white">{{ $video->title }}</p>
+                                            <p class="max-w-64 truncate text-xs text-zinc-500">{{ $video->video_original_name }}</p>
                                         </div>
                                     </div>
                                 </td>
                                 <td class="px-4 py-3 text-zinc-300">{{ $video->genre->label() }}</td>
                                 <td class="px-4 py-3"><x-rating-badge :rating="$video->age_rating" /></td>
+                                <td class="whitespace-nowrap px-4 py-3 text-zinc-200"><x-money :cents="$video->price_cents" /></td>
                                 <td class="hidden px-4 py-3 text-zinc-300 xl:table-cell">{{ $video->formattedDuration() ?? '—' }}</td>
-                                <td class="hidden px-4 py-3 text-zinc-300 xl:table-cell">{{ $video->formattedSize() }}</td>
-                                <td class="px-4 py-3 text-zinc-400">
+                                <td class="px-4 py-3 whitespace-nowrap text-zinc-300" title="Vídeo {{ $video->formattedSize() }} + capa">
+                                    {{ $video->formattedDiskUsage() }}
+                                </td>
+                                <td class="hidden px-4 py-3 text-zinc-400 lg:table-cell">
                                     {{ $video->created_at->format('d/m/Y') }}
                                     @if ($video->user)
                                         <span class="block text-xs text-zinc-600">por {{ strtok($video->user->name, ' ') }}</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3">
-                                    <a href="{{ route('videos.links.index', $video) }}" class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-zinc-300 transition hover:bg-ink-800 hover:text-white" title="Ver links do cliente">
-                                        <x-icon name="link" class="size-4 text-zinc-500" /> {{ $video->client_links_count }}
-                                    </a>
+                                <td class="px-4 py-3 whitespace-nowrap text-zinc-300">
+                                    <x-icon name="link" class="mr-1 inline size-4 -translate-y-px text-zinc-500" />{{ $video->client_links_count }}
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex items-center justify-end gap-1">
@@ -67,20 +77,17 @@
                                                 @click="$store.player.open(@js($video->toPlayerPayload()))">
                                             <x-icon name="play" class="size-4" />
                                         </button>
-                                        <button type="button" class="btn btn-primary whitespace-nowrap px-3 py-1.5 text-xs"
-                                                @click="generate(@js(route('videos.links.store', $video)), @js($video->title), {{ $video->id }})"
-                                                :disabled="loading !== null">
-                                            <x-icon name="link" class="size-3.5" />
-                                            <span x-text="loading === {{ $video->id }} ? 'Gerando...' : 'Gerar link do cliente'">Gerar link do cliente</span>
-                                        </button>
-                                        <a href="{{ route('videos.edit', $video) }}" class="btn btn-ghost px-2.5 py-1.5" title="Editar">
+                                        <a href="{{ route('videos.clients.index', $video) }}" class="btn btn-primary whitespace-nowrap px-3 py-1.5 text-xs">
+                                            <x-icon name="link" class="size-3.5" /> Administrar clientes
+                                        </a>
+                                        <a href="{{ route('videos.edit', $video) }}" class="btn btn-ghost px-2.5 py-1.5" title="Editar vídeo">
                                             <x-icon name="pencil" class="size-4" />
                                         </a>
                                         <form method="POST" action="{{ route('videos.destroy', $video) }}"
-                                              onsubmit="return confirm(@js('Excluir “'.$video->title.'”? O arquivo de vídeo e a capa serão apagados.'))">
+                                              onsubmit="return confirm(@js('Excluir “'.$video->title.'”? O arquivo de vídeo, a capa e os links de todos os clientes deste vídeo serão apagados.'))">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="btn btn-ghost px-2.5 py-1.5 hover:text-brand-400" title="Excluir">
+                                            <button class="btn btn-ghost px-2.5 py-1.5 hover:text-brand-400" title="Excluir vídeo">
                                                 <x-icon name="trash" class="size-4" />
                                             </button>
                                         </form>
@@ -95,7 +102,4 @@
     </div>
 
     {{ $videos->links('partials.pagination') }}
-
-    @include('partials.client-link-modal')
-</div>
 </x-layouts.app>

@@ -36,6 +36,19 @@
     }
 }
 
+/* Papéis de cor dos gráficos (paleta validada para o fundo escuro do painel, #0e0e13). */
+.viz-root {
+    --viz-series-1: #3987e5;
+    --viz-series-1-hover: #5598e7;
+    --viz-series-2: #199e70;
+    --viz-ink: #ffffff;
+    --viz-ink-secondary: #c3c2b7;
+    --viz-muted: #898781;
+    --viz-grid: #22222b;
+    --viz-axis: #383846;
+    --viz-tooltip-bg: #14141b;
+}
+
 @layer components {
     .field-label {
         @apply mb-1.5 block text-sm font-medium text-zinc-300;

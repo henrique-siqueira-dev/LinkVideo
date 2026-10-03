@@ -12,13 +12,20 @@
         </div>
 
         <div class="text-center md:text-left">
-            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand-400">Vídeo para você</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand-400">
+                {{ $link->firstName() ? 'Olá, '.$link->firstName().'! Este vídeo é para você' : 'Vídeo para você' }}
+            </p>
             <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">{{ $video->title }}</h1>
             <p class="mt-2 text-sm text-zinc-400">
                 {{ $video->genre->label() }}
                 @if ($video->formattedDuration()) <span class="text-ink-600">•</span> {{ $video->formattedDuration() }} @endif
                 <span class="text-ink-600">•</span> {{ $video->age_rating->label() }}
             </p>
+            @if ($link->price_cents)
+                <p class="mt-4 inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 px-3 py-1.5 text-sm text-zinc-300">
+                    <x-icon name="money" class="size-4 text-brand-400" /> Valor: <strong class="text-white">{{ \App\Support\Money::format($link->price_cents) }}</strong>
+                </p>
+            @endif
             @if ($video->description)
                 <p class="mt-4 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-zinc-300">{{ $video->description }}</p>
             @endif
