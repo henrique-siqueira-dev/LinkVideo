@@ -98,12 +98,15 @@ if [[ -n "$PREV" ]]; then
     {
       echo "-- linkVideo: atualização do banco (gerado em $(date '+%d/%m/%Y %H:%M'))"
       echo "-- Como usar: phpMyAdmin > selecione o banco do sistema > Importar."
+      echo "-- Pode ser importado mais de uma vez sem problema."
       echo
       if [[ -n "$NEW_TABLES" ]]; then
-        "$BIN/mysqldump" -h 127.0.0.1 -u root --no-data --skip-dump-date --no-tablespaces lv_upd_new $NEW_TABLES
+        # CREATE TABLE IF NOT EXISTS: pode importar de novo sem apagar dados
+        "$BIN/mysqldump" -h 127.0.0.1 -u root --no-data --skip-dump-date --no-tablespaces --skip-add-drop-table lv_upd_new $NEW_TABLES \
+          | sed -E 's/^CREATE TABLE `/CREATE TABLE IF NOT EXISTS `/; s/ AUTO_INCREMENT=[0-9]+//'
       fi
       for m in "${NEW_MIGS[@]}"; do
-        echo "INSERT INTO \`migrations\` (\`migration\`, \`batch\`) SELECT '$m', COALESCE(MAX(\`batch\`), 0) + 1 FROM \`migrations\`;"
+        echo "INSERT INTO \`migrations\` (\`migration\`, \`batch\`) SELECT * FROM (SELECT '$m' AS m, COALESCE(MAX(\`batch\`), 0) + 1 AS b FROM \`migrations\`) AS nova WHERE NOT EXISTS (SELECT 1 FROM \`migrations\` WHERE \`migration\` = '$m');"
       done
     } > "$UPD/banco.sql"
     "${MY[@]}" -e "DROP DATABASE lv_upd_old; DROP DATABASE lv_upd_new;"
