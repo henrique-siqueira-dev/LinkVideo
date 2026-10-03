@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>linkVideo — Manual de uso</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; @bottom-right { content: counter(page); font: 9pt -apple-system, "Segoe UI", sans-serif; color: #9a9aa5; } @bottom-left { content: "linkVideo · Manual de uso"; font: 9pt -apple-system, "Segoe UI", sans-serif; color: #9a9aa5; } }
+  @page :first { margin: 0; @bottom-right { content: none; } @bottom-left { content: none; } }
+  @page credits { margin: 0; @bottom-right { content: none; } @bottom-left { content: none; } }
+
+  :root { --brand: #e11d48; --brand-soft: #fff1f3; --ink: #15151c; --ink-2: #4b4b57; --muted: #7c7c88; --line: #e6e6ea; --dark: #0b0b10; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 10.5pt/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: #fff; }
+  h1, h2, h3 { line-height: 1.2; margin: 0; }
+  p { margin: 0 0 8px; }
+  strong { color: var(--ink); }
+  code { font: 9.5pt ui-monospace, Menlo, monospace; background: #f3f3f6; padding: 1px 5px; border-radius: 4px; }
+
+  /* Capa */
+  .cover { height: 297mm; width: 210mm; background: radial-gradient(120% 70% at 50% 0%, #4c0519 0%, #0b0b10 62%); color: #fff; display: flex; flex-direction: column; justify-content: space-between; padding: 26mm 22mm 20mm; break-after: page; }
+  .logo { display: inline-flex; align-items: center; gap: 12px; font-weight: 800; font-size: 22pt; letter-spacing: -0.02em; }
+  .logo .mark { width: 46px; height: 46px; border-radius: 13px; background: linear-gradient(135deg, #f43f5e, #be123c); display: grid; place-items: center; }
+  .logo .mark svg { width: 20px; height: 20px; margin-left: 3px; }
+  .logo .v { color: #f43f5e; }
+  .cover h1 { font-size: 34pt; font-weight: 800; letter-spacing: -0.03em; margin-top: 18mm; }
+  .cover .lead { font-size: 13pt; color: #d4d4dc; max-width: 130mm; margin-top: 6mm; }
+  .cover .shot { margin-top: 10mm; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.14); }
+  .cover .shot img { display: block; width: 100%; }
+  .cover footer { display: flex; justify-content: space-between; color: #9a9aa8; font-size: 9.5pt; border-top: 1px solid rgba(255,255,255,.12); padding-top: 5mm; }
+
+  /* Sumário */
+  .toc { break-after: page; }
+  .toc h2 { font-size: 20pt; margin-bottom: 6mm; }
+  .toc ol { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 12mm; }
+  .toc li { padding: 7px 0; border-bottom: 1px solid var(--line); break-inside: avoid; display: flex; gap: 10px; }
+  .toc li span.n { color: var(--brand); font-weight: 700; width: 22px; }
+  .flow { margin-top: 10mm; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .flow div { background: #f7f7f9; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 9pt; color: var(--ink-2); }
+  .flow b { display: block; color: var(--brand); font-size: 15pt; margin-bottom: 4px; }
+
+  /* Seções */
+  section { margin-bottom: 9mm; }
+  section.first { break-before: page; }
+  section.page { break-before: page; }
+  .sec-head { break-after: avoid; display: flex; align-items: center; gap: 10px; margin-bottom: 4mm; padding-bottom: 3mm; border-bottom: 2px solid var(--brand); }
+  .sec-head .num { width: 28px; height: 28px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 11pt; flex: none; }
+  .sec-head h2 { font-size: 17pt; letter-spacing: -0.01em; }
+  h3 { font-size: 12pt; margin: 5mm 0 2mm; break-after: avoid; }
+  ol.steps { padding-left: 18px; margin: 0 0 8px; }
+  ol.steps li { margin-bottom: 4px; }
+  ul { padding-left: 18px; margin: 0 0 8px; }
+  li { margin-bottom: 3px; }
+
+  figure { margin: 4mm 0 5mm; break-inside: avoid; }
+  figure img { display: block; width: 100%; border-radius: 8px; border: 1px solid #cfcfd6; }
+  figure.wide { width: 150mm; margin-left: auto; margin-right: auto; }
+  figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 2mm; text-align: center; }
+  .phones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; align-items: start; break-inside: avoid; }
+  .phones.two { grid-template-columns: repeat(2, 54mm); justify-content: center; }
+  .phones figure { margin: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+
+  .box { border-radius: 10px; padding: 10px 12px; margin: 4mm 0; break-inside: avoid; font-size: 10pt; }
+  .box.tip { background: #eef6ff; border: 1px solid #cfe3fb; }
+  .box.warn { background: #fff8e8; border: 1px solid #f5dfa6; }
+  .box.rule { background: var(--brand-soft); border: 1px solid #fbcbd5; }
+  .box b.t { display: block; margin-bottom: 3px; }
+  table.simple { width: 100%; border-collapse: collapse; font-size: 9.8pt; margin: 3mm 0; break-inside: avoid; }
+  table.simple th, table.simple td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.simple th { background: #f7f7f9; font-size: 8.8pt; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .faq dt { font-weight: 700; margin-top: 4mm; }
+  .faq dd { margin: 1mm 0 0; color: var(--ink-2); }
+
+  /* Créditos */
+  .credits { page: credits; break-before: page; height: 297mm; width: 210mm; background: radial-gradient(110% 60% at 50% 100%, #4c0519 0%, #0b0b10 60%); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20mm; }
+  .credits .by { margin-top: 16mm; font-size: 10pt; letter-spacing: .25em; text-transform: uppercase; color: #9a9aa8; }
+  .credits .jc { margin-top: 4mm; font-size: 30pt; font-weight: 800; letter-spacing: -0.02em; }
+  .credits .jc span { color: #f43f5e; }
+  .credits .site { margin-top: 4mm; font-size: 12pt; color: #d4d4dc; }
+  .credits .note { margin-top: 18mm; max-width: 120mm; color: #9a9aa8; font-size: 9.5pt; }
+</style>
+</head>
+<body>
+
+<!-- CAPA -->
+<div class="cover">
+  <div>
+    <div class="logo"><span class="mark"><svg viewBox="0 0 24 24"><path fill="#fff" d="M7 4.8v14.4a1 1 0 0 0 1.52.85l11.5-7.2a1 1 0 0 0 0-1.7L8.52 3.95A1 1 0 0 0 7 4.8Z"/></svg></span><span>link<span class="v">Video</span></span></div>
+    <h1>Manual de uso</h1>
+    <p class="lead">Repositório de vídeos com links exclusivos para clientes: cadastre, venda, gere o link e acompanhe quem está assistindo.</p>
+    <div class="shot"><img src="img/04-inicio-visivel.jpg" alt=""></div>
+  </div>
+  <footer><span>Versão de outubro de 2026</span><span>Desenvolvido por John Code</span></footer>
+</div>
+
+<!-- SUMÁRIO -->
+<div class="toc">
+  <h2>Sumário</h2>
+  <ol>
+    <li><span class="n">1</span> Como o linkVideo funciona</li>
+    <li><span class="n">2</span> Entrar no painel</li>
+    <li><span class="n">3</span> Menu lateral</li>
+    <li><span class="n">4</span> Início: números e gráficos</li>
+    <li><span class="n">5</span> Valores ocultos (olhinho)</li>
+    <li><span class="n">6</span> Vídeos: cadastrar e gerenciar</li>
+    <li><span class="n">7</span> Clientes e links</li>
+    <li><span class="n">8</span> O que o cliente vê</li>
+    <li><span class="n">9</span> Regras do link (importante)</li>
+    <li><span class="n">10</span> Financeiro</li>
+    <li><span class="n">11</span> Usuários</li>
+    <li><span class="n">12</span> Atividades</li>
+    <li><span class="n">13</span> Configurações</li>
+    <li><span class="n">14</span> Dúvidas frequentes</li>
+  </ol>
+
+  <div class="flow">
+    <div><b>1</b>Cadastre o vídeo com capa e valor</div>
+    <div><b>2</b>Faça a venda (WhatsApp, Instagram…)</div>
+    <div><b>3</b>Cadastre o cliente e gere o link</div>
+    <div><b>4</b>Envie o link pelo WhatsApp</div>
+    <div><b>5</b>Acompanhe quem está assistindo</div>
+  </div>
+</div>
+
+<!-- 1 -->
+<section>
+  <div class="sec-head"><span class="num">1</span><h2>Como o linkVideo funciona</h2></div>
+  <p>O linkVideo é um painel para guardar vídeos e liberar cada um deles para clientes por meio de um <strong>link exclusivo</strong>. Somente os usuários do painel (masters) fazem login. Os clientes não precisam de conta: recebem o link e assistem.</p>
+  <ul>
+    <li>Cada cliente recebe o <strong>seu próprio link</strong>, que passa a funcionar <strong>só no aparelho de quem tocar em “Assistir” primeiro</strong>. Ele continua funcionando nesse aparelho sempre que o cliente voltar.</li>
+    <li>Se o link for repassado, a outra pessoa vê a mensagem <strong>“Este link já foi utilizado”</strong>.</li>
+    <li>O player <strong>não tem opção de baixar</strong> e o endereço do vídeo não abre fora da tela de exibição.</li>
+    <li>O painel mostra o <strong>faturamento</strong>, quantos links foram gerados e quem está assistindo, com os valores protegidos por senha.</li>
+  </ul>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="sec-head"><span class="num">2</span><h2>Entrar no painel</h2></div>
+  <div class="grid2">
+    <div>
+      <ol class="steps">
+        <li>Acesse <code>www.agenciajohncode.com.br/sistemas/linkvideo</code>.</li>
+        <li>Digite seu <strong>e-mail</strong> e sua <strong>senha</strong>.</li>
+        <li>Marque <strong>Manter conectado</strong> se o computador for só seu.</li>
+        <li>Clique em <strong>Entrar</strong>.</li>
+      </ol>
+      <p>Para sair, use o ícone de saída no rodapé do menu lateral.</p>
+      <div class="box warn"><b class="t">Esqueceu a senha?</b>Peça a outro usuário master para definir uma nova em <strong>Usuários → Editar</strong>.</div>
+      <div class="box tip"><b class="t">Segurança</b>Depois de 5 senhas erradas seguidas o login fica bloqueado por 1 minuto. Toda tentativa errada fica registrada em <strong>Atividades</strong>.</div>
+    </div>
+    <figure><img src="img/01-login.jpg" alt=""><figcaption>Tela de login</figcaption></figure>
+  </div>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="sec-head"><span class="num">3</span><h2>Menu lateral</h2></div>
+  <table class="simple">
+    <tr><th style="width:34mm">Opção</th><th>Para que serve</th></tr>
+    <tr><td><strong>Novo vídeo</strong></td><td>Atalho para cadastrar um vídeo.</td></tr>
+    <tr><td><strong>Início</strong></td><td>Números do negócio, gráficos e a biblioteca com todos os vídeos.</td></tr>
+    <tr><td><strong>Vídeos</strong></td><td>Lista para gerenciar os vídeos: valor, espaço no servidor, clientes, editar, excluir e o botão <strong>Administrar clientes</strong>.</td></tr>
+    <tr><td><strong>Clientes</strong></td><td>Todos os clientes de todos os vídeos, com busca e filtros. Dá para cadastrar um cliente escolhendo o vídeo.</td></tr>
+    <tr><td><strong>Financeiro</strong></td><td>Faturamento total, por mês, por vídeo e lista de vendas.</td></tr>
+    <tr><td><strong>Usuários</strong></td><td>Quem tem acesso ao painel. Cadastre outros masters.</td></tr>
+    <tr><td><strong>Atividades</strong></td><td>Registro de tudo o que cada usuário fez: quem, o quê, quando, IP e aparelho.</td></tr>
+    <tr><td><strong>Configurações</strong></td><td>Mensagem do WhatsApp, tempo dos valores visíveis e sua conta.</td></tr>
+    <tr><td><strong>Rodapé</strong></td><td>Olhinho dos valores (mostrar/ocultar), sua conta e o botão de sair.</td></tr>
+  </table>
+  <div class="phones two">
+    <figure><img src="img/19-celular-inicio.jpg" alt=""><figcaption>No celular: o painel se adapta</figcaption></figure>
+    <figure><img src="img/20-celular-menu.jpg" alt=""><figcaption>Toque em ☰ para abrir o menu</figcaption></figure>
+  </div>
+</section>
+
+<!-- 4 -->
+<section>
+  <div class="sec-head"><span class="num">4</span><h2>Início: números e gráficos</h2></div>
+  <p>A primeira tela mostra a situação do negócio:</p>
+  <ul>
+    <li><strong>Faturamento total</strong> e <strong>do mês</strong> (com a comparação com o mês anterior), <strong>ticket médio</strong> por venda.</li>
+    <li><strong>Links gerados</strong> e <strong>clientes assistindo</strong> (quantos já abriram e quantos ainda não).</li>
+    <li>Gráficos de <strong>links por dia</strong>, <strong>faturamento por dia</strong> (últimos 30 dias), <strong>vídeos com mais clientes</strong> e a <strong>situação dos links</strong>.</li>
+    <li>Passe o mouse nas barras para ver o valor de cada dia. Em “Ver tabela” os mesmos números aparecem em lista.</li>
+  </ul>
+  <figure class="wide"><img src="img/04-inicio-visivel.jpg" alt=""><figcaption>Início com os valores visíveis</figcaption></figure>
+  <p>Logo abaixo dos gráficos fica a <strong>Biblioteca</strong>, com todos os vídeos. Clique em <strong>Assistir</strong> para ver a prévia. Vídeos gravados na vertical (celular) aparecem altos, com as informações ao lado.</p>
+  <figure class="wide"><img src="img/07-previa-vertical.jpg" alt=""><figcaption>Prévia de um vídeo vertical no computador</figcaption></figure>
+</section>
+
+<!-- 5 -->
+<section>
+  <div class="sec-head"><span class="num">5</span><h2>Valores ocultos (olhinho)</h2></div>
+  <p>Por segurança, <strong>todos os valores em dinheiro ficam escondidos</strong> (<code>R$ ••••</code>). Quando ocultos, eles nem chegam ao navegador — ninguém consegue ver pelo código da página.</p>
+  <ol class="steps">
+    <li>No rodapé do menu, clique em <strong>Valores ocultos → mostrar</strong> (ou em qualquer <code>R$ ••••</code>).</li>
+    <li>Digite <strong>a sua senha</strong> e clique em <strong>Mostrar</strong>.</li>
+    <li>Os valores ficam visíveis por <strong>15 minutos</strong> (ajustável em Configurações). Para esconder antes, clique em <strong>Valores visíveis → ocultar</strong>.</li>
+  </ol>
+  <div class="grid2">
+    <figure><img src="img/02-inicio-oculto.jpg" alt=""><figcaption>Valores ocultos</figcaption></figure>
+    <figure><img src="img/03-olhinho.jpg" alt=""><figcaption>Pedido de senha</figcaption></figure>
+  </div>
+  <div class="box tip"><b class="t">Fica registrado</b>Cada vez que alguém mostra os valores — ou erra a senha tentando — o registro vai para <strong>Atividades</strong>.</div>
+</section>
+
+<!-- 6 -->
+<section>
+  <div class="sec-head"><span class="num">6</span><h2>Vídeos: cadastrar e gerenciar</h2></div>
+  <h3>Cadastrar um vídeo</h3>
+  <ol class="steps">
+    <li>Clique em <strong>Novo vídeo</strong>.</li>
+    <li>Preencha <strong>título</strong>, <strong>descrição</strong>, <strong>tipo</strong> (romance, drama, ação…), <strong>valor de venda</strong> e a <strong>classificação indicativa</strong> (Livre, 10, 12, 14, 16 ou 18 anos).</li>
+    <li>No valor, digite só os números: <code>4990</code> vira <strong>49,90</strong>.</li>
+    <li>Escolha a <strong>capa</strong> (JPG, PNG ou WEBP, até 5 MB; ideal em pé, 2:3, ex. 800×1200).</li>
+    <li>Arraste o <strong>arquivo de vídeo</strong> ou clique para escolher. O envio é feito em partes e a barra mostra o progresso. <strong>Aguarde chegar em 100%.</strong></li>
+    <li>Clique em <strong>Cadastrar vídeo</strong>.</li>
+  </ol>
+  <figure class="wide"><img src="img/06-novo-video.jpg" alt=""><figcaption>Cadastro de vídeo com o valor de venda</figcaption></figure>
+  <div class="box tip"><b class="t">Formato recomendado</b><strong>MP4 (H.264)</strong> toca em todos os navegadores. Aceita também MOV, WEBM, M4V e OGV, até 4 GB. Vídeos de iPhone em HEVC podem não tocar no Chrome — exporte em H.264.</div>
+  <h3>Gerenciar</h3>
+  <p>Em <strong>Vídeos</strong> você vê valor, <strong>espaço que cada vídeo ocupa no servidor</strong> (vídeo + capa) e quantos clientes ele tem. Os botões de cada linha: ▶ prévia, <strong>Administrar clientes</strong>, ✏️ editar e 🗑️ excluir. Excluir apaga o arquivo, a capa e os links de todos os clientes daquele vídeo.</p>
+  <figure class="wide"><img src="img/05-videos.jpg" alt=""><figcaption>Lista de vídeos</figcaption></figure>
+</section>
+
+<!-- 7 -->
+<section>
+  <div class="sec-head"><span class="num">7</span><h2>Clientes e links</h2></div>
+  <p>Depois de fechar a venda, cadastre o cliente para gerar o link dele. Isso pode ser feito em <strong>Vídeos → Administrar clientes</strong> (dentro do vídeo) ou em <strong>Clientes</strong> (escolhendo o vídeo).</p>
+  <ol class="steps">
+    <li>Preencha o <strong>nome</strong> do cliente, o <strong>WhatsApp</strong> (opcional), o <strong>valor pago</strong> e uma <strong>observação</strong> (ex.: “pago via Pix em 03/10”). O valor já vem preenchido com o valor do vídeo — altere se deu desconto.</li>
+    <li>Clique em <strong>Cadastrar e gerar link</strong>.</li>
+    <li>No cartão verde, clique em <strong>Copiar</strong> ou em <strong>Enviar no WhatsApp do cliente</strong> (abre a conversa com a mensagem pronta, com o link e o valor).</li>
+  </ol>
+  <figure class="wide"><img src="img/08-clientes-video.jpg" alt=""><figcaption>Cliente cadastrado e link pronto para enviar</figcaption></figure>
+  <h3>Acompanhar os clientes</h3>
+  <ul>
+    <li><strong>Situação</strong>: <em>Aguardando abrir</em> ou <em>Em uso</em>.</li>
+    <li><strong>Onde assiste</strong>: navegador e aparelho (ex.: Chrome · Android), desde quando e de qual IP.</li>
+    <li><strong>Exibições</strong>: quantas vezes abriu e a última vez.</li>
+    <li>Botões: copiar link, enviar pelo WhatsApp, conferir (👁), editar, <strong>liberar aparelho</strong> e excluir.</li>
+  </ul>
+  <figure class="wide"><img src="img/10-clientes-geral.jpg" alt=""><figcaption>Página Clientes: todos os clientes de todos os vídeos</figcaption></figure>
+  <h3>Editar, gerar link novo, liberar e excluir</h3>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li><strong>Editar</strong>: muda nome, WhatsApp, valor e observação.</li>
+        <li><strong>Gerar um link novo</strong> (dentro de Editar): o link antigo para de funcionar. Use se o cliente repassou o link.</li>
+        <li><strong>Liberar</strong> (🔄): o aparelho atual perde o acesso e o próximo que tocar em “Assistir” fica com o link. Use quando o cliente trocar de celular ou de navegador.</li>
+        <li><strong>Excluir</strong>: remove o cliente e o link deixa de funcionar.</li>
+      </ul>
+    </div>
+    <figure><img src="img/09-editar-cliente.jpg" alt=""><figcaption>Editar cliente</figcaption></figure>
+  </div>
+</section>
+
+<!-- 8 -->
+<section>
+  <div class="sec-head"><span class="num">8</span><h2>O que o cliente vê</h2></div>
+  <p>Ao abrir o link, o cliente vê a capa, o nome dele, o valor e o botão <strong>Assistir</strong>. Ao tocar, o link fica preso àquele aparelho e o player abre. A tela funciona no celular e no computador e se adapta a vídeos horizontais e verticais.</p>
+  <div class="phones">
+    <figure><img src="img/11-cliente-chegada.jpg" alt=""><figcaption>1. Ao abrir o link</figcaption></figure>
+    <figure><img src="img/12-cliente-player.jpg" alt=""><figcaption>2. Assistindo (exclusivo para ele)</figcaption></figure>
+    <figure><img src="img/14-link-utilizado.jpg" alt=""><figcaption>Outra pessoa tentando usar o link</figcaption></figure>
+  </div>
+  <figure class="wide"><img src="img/13-cliente-vertical-pc.jpg" alt=""><figcaption>Vídeo vertical assistido no computador</figcaption></figure>
+</section>
+
+<!-- 9 -->
+<section>
+  <div class="sec-head"><span class="num">9</span><h2>Regras do link (importante)</h2></div>
+  <div class="box rule"><b class="t">O link fica preso ao navegador do aparelho</b>Quem toca em “Assistir” primeiro fica com o link, naquele navegador. Ao voltar outro dia, pelo mesmo navegador, continua funcionando.</div>
+  <ul>
+    <li><strong>Abrir no WhatsApp e depois no Safari/Chrome</strong> do mesmo celular conta como lugares diferentes. Oriente o cliente a usar sempre o mesmo. Se precisar, use <strong>Liberar</strong>.</li>
+    <li><strong>Aba anônima</strong> ou <strong>limpar os dados do navegador</strong> também fazem o link “esquecer” o aparelho → <strong>Liberar</strong>.</li>
+    <li>A <strong>prévia do WhatsApp</strong> (quando você cola o link na conversa) <strong>não consome</strong> o link: só o toque em “Assistir” consome.</li>
+    <li>Se <strong>você</strong> abrir o link estando logado no painel, ele <strong>não é consumido</strong> — aparece uma faixa de “pré-visualização”. Abrir num navegador sem login consome o link.</li>
+    <li><strong>Sem download</strong>: o player não tem botão de baixar, o clique direito é bloqueado e o endereço do vídeo não abre fora da tela de exibição nem em outro aparelho.</li>
+    <li><strong>Gravação de tela</strong> não pode ser impedida por nenhum site. Por isso a tela mostra “Exibição exclusiva para <em>nome do cliente</em>”, o que desestimula o repasse.</li>
+  </ul>
+</section>
+
+<!-- 10 -->
+<section>
+  <div class="sec-head"><span class="num">10</span><h2>Financeiro</h2></div>
+  <p><strong>Faturamento</strong> é a soma dos valores pagos pelos clientes. A página mostra o total, o mês atual, o mês anterior, o ticket médio, os gráficos dos últimos 12 meses, o faturamento <strong>por vídeo</strong> e a lista de <strong>vendas</strong>. Os valores seguem a regra do olhinho.</p>
+  <figure class="wide"><img src="img/15-financeiro.jpg" alt=""><figcaption>Financeiro</figcaption></figure>
+</section>
+
+<!-- 11 -->
+<section>
+  <div class="sec-head"><span class="num">11</span><h2>Usuários</h2></div>
+  <ul>
+    <li><strong>Novo usuário</strong>: nome, e-mail e senha (mínimo 8 caracteres). Todo usuário entra como <strong>master</strong> e acessa tudo.</li>
+    <li><strong>Editar</strong>: muda nome, e-mail ou senha (deixe a senha em branco para manter).</li>
+    <li><strong>Minha conta</strong>: para trocar a sua própria senha.</li>
+    <li><strong>Excluir</strong>: a pessoa perde o acesso; o histórico dela continua em Atividades. Ninguém exclui a própria conta e sempre fica pelo menos um master.</li>
+    <li><strong>Atividades</strong> (em cada linha): mostra só o que aquele usuário fez.</li>
+  </ul>
+  <figure class="wide"><img src="img/16-usuarios.jpg" alt=""><figcaption>Usuários</figcaption></figure>
+</section>
+
+<!-- 12 -->
+<section>
+  <div class="sec-head"><span class="num">12</span><h2>Atividades</h2></div>
+  <p>Tudo o que os usuários fazem fica registrado com <strong>quem</strong>, <strong>o quê</strong>, <strong>quando</strong>, <strong>IP</strong> e <strong>aparelho</strong>: entradas e saídas, senhas erradas, vídeos e clientes cadastrados, editados ou excluídos, links novos, aparelhos liberados, usuários, configurações e quem mostrou os valores. Filtre por usuário, por tipo de ação ou busque por texto.</p>
+  <figure class="wide"><img src="img/17-atividades.jpg" alt=""><figcaption>Registro de atividades</figcaption></figure>
+</section>
+
+<!-- 13 -->
+<section>
+  <div class="sec-head"><span class="num">13</span><h2>Configurações</h2></div>
+  <ul>
+    <li><strong>Mensagem do WhatsApp</strong>: o texto que vai junto com o link. Use <code>{nome}</code>, <code>{video}</code>, <code>{link}</code> e <code>{valor}</code> — a prévia mostra como fica. O <code>{link}</code> é obrigatório. Sem valor cadastrado, a linha do <code>{valor}</code> sai sozinha.</li>
+    <li><strong>Valores financeiros</strong>: por quanto tempo os valores ficam visíveis depois da senha (5, 15, 30 ou 60 minutos).</li>
+    <li><strong>Minha conta</strong>: atalho para trocar seus dados e senha.</li>
+  </ul>
+  <figure class="wide"><img src="img/18-configuracoes.jpg" alt=""><figcaption>Configurações</figcaption></figure>
+</section>
+
+<!-- 14 -->
+<section>
+  <div class="sec-head"><span class="num">14</span><h2>Dúvidas frequentes</h2></div>
+  <dl class="faq">
+    <dt>O cliente diz que aparece “Este link já foi utilizado”, mas foi ele que abriu.</dt>
+    <dd>Ele provavelmente abriu em outro navegador (ex.: dentro do WhatsApp e agora no Safari) ou limpou os dados. Em Clientes, clique em <strong>Liberar</strong> e peça para ele abrir de novo — e usar sempre o mesmo navegador.</dd>
+    <dt>Desconfio que o cliente repassou o link.</dt>
+    <dd>Edite o cliente e marque <strong>Gerar um link novo</strong>. O link antigo para de funcionar. Envie o novo só para ele.</dd>
+    <dt>Como sei se o cliente já assistiu?</dt>
+    <dd>Veja a coluna <strong>Situação · onde assiste</strong> (Em uso) e <strong>Exibições</strong> (quantas vezes e a última).</dd>
+    <dt>O vídeo não toca no navegador do cliente.</dt>
+    <dd>Prefira <strong>MP4 (H.264)</strong>. Edite o vídeo e envie o arquivo nesse formato — os links dos clientes continuam os mesmos.</dd>
+    <dt>O envio de um vídeo grande falhou.</dt>
+    <dd>Tente de novo com uma conexão estável; o envio é feito em partes. Se acontecer sempre, avise o suporte da John Code.</dd>
+    <dt>Esqueci minha senha.</dt>
+    <dd>Outro usuário master pode definir uma nova em <strong>Usuários → Editar</strong>.</dd>
+    <dt>Quanto espaço os vídeos ocupam?</dt>
+    <dd>Em <strong>Vídeos</strong> aparece o espaço de cada um e o total. Os vídeos contam no espaço contratado da hospedagem.</dd>
+  </dl>
+</section>
+
+<!-- CRÉDITOS -->
+<div class="credits">
+  <div class="logo"><span class="mark"><svg viewBox="0 0 24 24"><path fill="#fff" d="M7 4.8v14.4a1 1 0 0 0 1.52.85l11.5-7.2a1 1 0 0 0 0-1.7L8.52 3.95A1 1 0 0 0 7 4.8Z"/></svg></span><span>link<span class="v">Video</span></span></div>
+  <p class="by">Desenvolvido por</p>
+  <p class="jc">John <span>Code</span></p>
+  <p class="site">Agência John Code · www.agenciajohncode.com.br</p>
+  <p class="note">Sistema, design e manual desenvolvidos pela John Code. © 2026 John Code — todos os direitos reservados.</p>
+</div>
+
+</body>
+</html>

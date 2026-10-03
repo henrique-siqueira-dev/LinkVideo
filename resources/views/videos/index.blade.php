@@ -29,16 +29,16 @@
             </div>
         @else
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[960px] text-left text-sm">
+                <table class="w-full min-w-[820px] text-left text-sm">
                     <thead class="border-b border-ink-700 bg-ink-850 text-xs uppercase tracking-wide text-zinc-500">
                         <tr>
                             <th class="px-4 py-3 font-semibold">Vídeo</th>
                             <th class="px-4 py-3 font-semibold">Tipo</th>
                             <th class="px-4 py-3 font-semibold">Classif.</th>
                             <th class="px-4 py-3 font-semibold">Valor</th>
-                            <th class="hidden px-4 py-3 font-semibold xl:table-cell">Duração</th>
+                            <th class="hidden px-4 py-3 font-semibold 2xl:table-cell">Duração</th>
                             <th class="px-4 py-3 font-semibold">Espaço</th>
-                            <th class="hidden px-4 py-3 font-semibold lg:table-cell">Cadastro</th>
+                            <th class="hidden px-4 py-3 font-semibold 2xl:table-cell">Cadastro</th>
                             <th class="px-4 py-3 font-semibold">Clientes</th>
                             <th class="px-4 py-3 text-right font-semibold">Ações</th>
                         </tr>
@@ -58,11 +58,11 @@
                                 <td class="px-4 py-3 text-zinc-300">{{ $video->genre->label() }}</td>
                                 <td class="px-4 py-3"><x-rating-badge :rating="$video->age_rating" /></td>
                                 <td class="whitespace-nowrap px-4 py-3 text-zinc-200"><x-money :cents="$video->price_cents" /></td>
-                                <td class="hidden px-4 py-3 text-zinc-300 xl:table-cell">{{ $video->formattedDuration() ?? '—' }}</td>
+                                <td class="hidden px-4 py-3 text-zinc-300 2xl:table-cell">{{ $video->formattedDuration() ?? '—' }}</td>
                                 <td class="px-4 py-3 whitespace-nowrap text-zinc-300" title="Vídeo {{ $video->formattedSize() }} + capa">
                                     {{ $video->formattedDiskUsage() }}
                                 </td>
-                                <td class="hidden px-4 py-3 text-zinc-400 lg:table-cell">
+                                <td class="hidden px-4 py-3 text-zinc-400 2xl:table-cell">
                                     {{ $video->created_at->format('d/m/Y') }}
                                     @if ($video->user)
                                         <span class="block text-xs text-zinc-600">por {{ strtok($video->user->name, ' ') }}</span>
