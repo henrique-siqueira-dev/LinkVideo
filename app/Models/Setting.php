@@ -10,6 +10,9 @@ class Setting extends Model
     public const DEFAULTS = [
         'whatsapp_template' => "Olá, {nome}! Segue o seu link para assistir \"{video}\":\n{link}\nValor: {valor}\n\nO link é pessoal e funciona em um único aparelho.",
         'finance_minutes' => '15',
+        // Fase 1 (link fixo + vendas): número do botão "Comprar pelo WhatsApp" e mensagem da venda.
+        'sales_whatsapp' => '',
+        'sale_message_template' => "Olá, {nome}! Pagamento confirmado 🎬\n{filmes}\n\nSeu código de acesso: {codigo}\nO acesso é pessoal e funciona em um único aparelho.",
     ];
 
     protected $primaryKey = 'key';

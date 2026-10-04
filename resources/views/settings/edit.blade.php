@@ -24,7 +24,25 @@
                      x-text="text.replaceAll('{nome}', sample.nome).replaceAll('{video}', sample.video).replaceAll('{link}', sample.link).replaceAll('{valor}', sample.valor)"></div>
             </div>
 
-            <div>
+            <div class="border-t border-ink-700 pt-6">
+                <h2 class="font-semibold text-white">WhatsApp de vendas</h2>
+                <p class="mt-1 text-xs text-zinc-500">Número do botão “Comprar pelo WhatsApp” na página do link fixo de cada filme.</p>
+                <input name="sales_whatsapp" value="{{ old('sales_whatsapp', $salesWhatsapp) }}" maxlength="25" inputmode="tel" class="field-input mt-3 sm:w-64" placeholder="(11) 98765-4321">
+                @error('sales_whatsapp') <p class="field-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div x-data="{ sale: @js(old('sale_message_template', $saleTemplate)) }">
+                <h2 class="font-semibold text-white">Mensagem pronta da venda</h2>
+                <p class="mt-1 text-xs text-zinc-500">
+                    Enviada após o pagamento. Use <code class="text-zinc-300">{nome}</code>, <code class="text-zinc-300">{filmes}</code> (lista com os links já com o código),
+                    <code class="text-zinc-300">{codigo}</code> e <code class="text-zinc-300">{valor}</code>.
+                </p>
+                <textarea name="sale_message_template" rows="6" maxlength="1000" x-model="sale" class="field-input mt-3 font-mono text-xs leading-relaxed"></textarea>
+                @error('sale_message_template') <p class="field-error">{{ $message }}</p> @enderror
+                <div class="mt-2 text-right"><button type="button" class="text-xs text-brand-400 hover:underline" @click="sale = @js($defaultSaleTemplate)">Restaurar padrão</button></div>
+            </div>
+
+            <div class="border-t border-ink-700 pt-6">
                 <h2 class="font-semibold text-white">Valores financeiros</h2>
                 <p class="mt-1 text-xs text-zinc-500">Depois de digitar a senha no olhinho, por quanto tempo os valores ficam visíveis.</p>
                 <select name="finance_minutes" class="field-input mt-3 sm:w-56">
