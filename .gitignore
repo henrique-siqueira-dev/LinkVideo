@@ -31,3 +31,11 @@ Thumbs.db
 /deploy/producao.env
 /deploy/.pasta-sistema
 /deploy/servidor/
+
+# Cópias do servidor baixadas por engano na raiz do projeto (contêm o .env de produção)
+/sistema-*/
+/build/
+/index.php
+/.htaccess
+/favicon.ico
+/robots.txt
