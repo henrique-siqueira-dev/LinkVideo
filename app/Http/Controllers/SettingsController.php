@@ -40,7 +40,7 @@ class SettingsController extends Controller
         Setting::put('whatsapp_template', str_replace("\r\n", "\n", $data['whatsapp_template']));
         Setting::put('finance_minutes', (string) $data['finance_minutes']);
         Setting::put('sales_whatsapp', (string) ($data['sales_whatsapp'] ?? ''));
-        Setting::put('sale_message_template', str_replace("\r\n", "\n", ($data['sale_message_template'] ?? null) ?: Setting::DEFAULTS['sale_message_template']));
+        Setting::put('sale_message_template', str_replace("\r\n", "\n", $data['sale_message_template'] ?: Setting::DEFAULTS['sale_message_template']));
         ActivityLog::record('settings.updated', 'Alterou as configurações (mensagem do WhatsApp / tempo dos valores)');
 
         return back()->with('success', 'Configurações salvas.');
