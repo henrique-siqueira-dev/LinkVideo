@@ -1,4 +1,4 @@
-@props(['title' => null])
+@props(['title' => null, 'footer' => null])
 
 {{-- Layout das telas públicas dos links de cliente: sem menu, sem login. --}}
 <x-layouts.base :title="$title">
@@ -20,7 +20,11 @@
         </main>
 
         <footer class="relative px-4 pb-6 text-center text-xs text-zinc-600">
-            <x-icon name="lock" class="mr-1 inline size-3.5 -translate-y-px" /> Link pessoal e intransferível · {{ config('app.name') }}
+            @if ($footer)
+                {{ $footer }}
+            @else
+                <x-icon name="lock" class="mr-1 inline size-3.5 -translate-y-px" /> Link pessoal e intransferível · {{ config('app.name') }}
+            @endif
         </footer>
     </div>
 </x-layouts.base>

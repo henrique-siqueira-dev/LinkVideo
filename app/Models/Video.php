@@ -10,12 +10,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Video extends Model
 {
     protected $fillable = [
         'user_id',
         'title',
+        'slug',
         'description',
         'genre',
         'age_rating',
@@ -41,6 +43,10 @@ class Video extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (Video $video) {
+            $video->slug ??= static::uniqueSlug($video->title);
+        });
+
         // Ao excluir o registro, remove também os arquivos do disco.
         static::deleted(function (Video $video) {
             Storage::disk('local')->delete(array_filter([$video->cover_path, $video->video_path]));
@@ -68,6 +74,32 @@ class Video extends Model
     public function coverUrl(): string
     {
         return route('videos.cover', ['video' => $this, 'v' => $this->updated_at?->timestamp]);
+    }
+
+    /** Gera um endereço curto e único a partir do título (ex.: "amor-em-lisboa", "amor-em-lisboa-2"). */
+    public static function uniqueSlug(string $title): string
+    {
+        $base = Str::limit(Str::slug($title), 100, '') ?: 'filme';
+        $slug = $base;
+
+        for ($i = 2; static::where('slug', $slug)->exists(); $i++) {
+            $slug = "{$base}-{$i}";
+        }
+
+        return $slug;
+    }
+
+    /**
+     * Link fixo do filme: abre o player direto (sem login), sem opção de baixar.
+     * Não muda se o título for editado, para não quebrar links já divulgados.
+     */
+    public function fixedUrl(): string
+    {
+        if (! $this->slug) {
+            $this->forceFill(['slug' => static::uniqueSlug($this->title)])->saveQuietly();
+        }
+
+        return route('film.show', $this->slug);
     }
 
     public function streamUrl(): string

@@ -1,12 +1,12 @@
 {{-- Tela de exibição (mesma para todos os links). Sem opção de download. --}}
-<x-layouts.client :title="$video->title">
+<x-layouts.client :title="$video->title" :footer="$footer ?? null">
     @if ($preview)
         <div class="mb-5 flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between">
             <p class="flex items-center gap-2">
                 <x-icon name="eye" class="size-4 text-amber-300" />
                 Pré-visualização do master: este acesso <strong>não consome</strong> o link do cliente.
             </p>
-            <a href="{{ route('videos.clients.index', $video) }}" class="font-semibold text-amber-200 underline-offset-2 hover:underline">Voltar aos clientes</a>
+            <a href="{{ $backUrl }}" class="font-semibold text-amber-200 underline-offset-2 hover:underline">Voltar ao painel</a>
         </div>
     @endif
 
@@ -40,9 +40,9 @@
                 <p class="mt-5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-zinc-300">{{ $video->description }}</p>
             @endif
 
-            @if ($link->client_name)
+            @if ($viewerName ?? null)
                 <p class="mt-6 inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-zinc-400">
-                    <x-icon name="lock" class="size-3.5" /> Exibição exclusiva para <strong class="text-zinc-200">{{ $link->client_name }}</strong>
+                    <x-icon name="lock" class="size-3.5" /> Exibição exclusiva para <strong class="text-zinc-200">{{ $viewerName }}</strong>
                 </p>
             @endif
         </div>

@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\ClientLink;
 use Illuminate\Http\RedirectResponse;
+use App\Support\ProtectedMedia;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,8 +19,6 @@ use Symfony\Component\HttpFoundation\Response;
 class ClientViewController extends Controller
 {
     private const COOKIE_MINUTES = 60 * 24 * 365 * 5;
-
-    private const MEDIA_URL_HOURS = 12;
 
     public function show(Request $request, string $token): Response
     {
@@ -39,11 +36,12 @@ class ClientViewController extends Controller
             }
 
             return $this->noIndex(response()->view('client.watch', [
-                'link' => $link,
                 'video' => $link->video,
                 'preview' => $preview,
-                'streamUrl' => $this->mediaUrl('client.stream', $link, $request),
-                'coverUrl' => $this->mediaUrl('client.cover', $link, $request),
+                'backUrl' => route('videos.clients.index', $link->video),
+                'viewerName' => $link->client_name,
+                'streamUrl' => ProtectedMedia::signedUrl('client.stream', ['token' => $link->token], $request),
+                'coverUrl' => ProtectedMedia::signedUrl('client.cover', ['token' => $link->token], $request),
             ]));
         }
 
@@ -54,7 +52,7 @@ class ClientViewController extends Controller
         return $this->noIndex(response()->view('client.landing', [
             'link' => $link,
             'video' => $link->video,
-            'coverUrl' => $this->mediaUrl('client.cover', $link, $request),
+            'coverUrl' => ProtectedMedia::signedUrl('client.cover', ['token' => $link->token], $request),
         ]));
     }
 
@@ -89,7 +87,7 @@ class ClientViewController extends Controller
         $link = $this->authorizeMedia($request, $token);
         $video = $link->video;
 
-        return $this->file($video->video_path, [
+        return ProtectedMedia::file($video->video_path, [
             'Content-Type' => $video->video_mime,
             'Content-Disposition' => 'inline',
             'Cache-Control' => 'private, no-store, no-transform',
@@ -100,7 +98,7 @@ class ClientViewController extends Controller
     {
         $link = $this->authorizeMedia($request, $token);
 
-        return $this->file($link->video->cover_path, ['Cache-Control' => 'private, max-age=3600']);
+        return ProtectedMedia::file($link->video->cover_path, ['Cache-Control' => 'private, max-age=3600']);
     }
 
     private function findLink(string $token): ?ClientLink
@@ -121,42 +119,15 @@ class ClientViewController extends Controller
         $link = $this->findLink($token);
         abort_unless($link, 404);
 
-        $dest = $request->header('Sec-Fetch-Dest');
-        abort_if($dest !== null && ! in_array($dest, ['video', 'audio', 'image', 'empty'], true), 403);
+        ProtectedMedia::blockDirectOpen($request);
 
         $allowed = $request->user()?->isMaster()
             || $link->belongsToDevice($request)
-            || ($request->hasValidRelativeSignature() && hash_equals($this->ipKey($request), (string) $request->query('k')));
+            || ProtectedMedia::hasValidSignature($request);
 
         abort_unless($allowed, 403);
 
         return $link;
-    }
-
-    private function mediaUrl(string $route, ClientLink $link, Request $request): string
-    {
-        $relative = URL::temporarySignedRoute(
-            $route,
-            now()->addHours(self::MEDIA_URL_HOURS),
-            ['token' => $link->token, 'k' => $this->ipKey($request)],
-            absolute: false,
-        );
-
-        // A assinatura relativa ignora a subpasta; a URL entregue ao navegador precisa dela.
-        return rtrim(url('/'), '/').$relative;
-    }
-
-    private function ipKey(Request $request): string
-    {
-        return substr(hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')), 0, 16);
-    }
-
-    private function file(string $relativePath, array $headers): BinaryFileResponse
-    {
-        $disk = Storage::disk('local');
-        abort_unless($disk->exists($relativePath), 404);
-
-        return response()->file($disk->path($relativePath), $headers + ['X-Robots-Tag' => 'noindex']);
     }
 
     private function unavailable(string $reason): Response

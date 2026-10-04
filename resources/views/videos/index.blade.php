@@ -77,6 +77,11 @@
                                                 @click="$store.player.open(@js($video->toPlayerPayload()))">
                                             <x-icon name="play" class="size-4" />
                                         </button>
+                                        <span x-data="copyButton(@js($video->fixedUrl()))">
+                                            <button type="button" @click="copy()" class="btn btn-secondary whitespace-nowrap px-3 py-1.5 text-xs" title="{{ $video->fixedUrl() }}">
+                                                <x-icon name="copy" class="size-3.5" /> <span x-text="copied ? 'Copiado!' : 'Link fixo'">Link fixo</span>
+                                            </button>
+                                        </span>
                                         <a href="{{ route('videos.clients.index', $video) }}" class="btn btn-primary whitespace-nowrap px-3 py-1.5 text-xs">
                                             <x-icon name="link" class="size-3.5" /> Administrar clientes
                                         </a>

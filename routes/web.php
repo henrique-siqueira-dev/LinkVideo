@@ -6,6 +6,7 @@ use App\Http\Controllers\ClientLinkController;
 use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\ClientViewController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FilmController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\FinanceVisibilityController;
 use App\Http\Controllers\MediaController;
@@ -21,6 +22,13 @@ Route::prefix('assistir/{token}')->where(['token' => '[A-Za-z0-9]{40}'])->group(
     Route::post('/', [ClientViewController::class, 'claim'])->middleware('throttle:20,1')->name('client.claim');
     Route::get('video', [ClientViewController::class, 'stream'])->name('client.stream');
     Route::get('capa', [ClientViewController::class, 'cover'])->name('client.cover');
+});
+
+// Link fixo de cada filme (público): abre o player direto, sem opção de baixar.
+Route::prefix('filme/{slug}')->where(['slug' => '[a-z0-9-]{1,120}'])->group(function () {
+    Route::get('/', [FilmController::class, 'show'])->middleware('throttle:120,1')->name('film.show');
+    Route::get('video', [FilmController::class, 'stream'])->name('film.stream');
+    Route::get('capa', [FilmController::class, 'cover'])->name('film.cover');
 });
 
 Route::middleware('guest')->group(function () {
