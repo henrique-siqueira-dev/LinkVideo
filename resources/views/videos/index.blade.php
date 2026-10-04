@@ -29,24 +29,22 @@
             </div>
         @else
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[820px] text-left text-sm">
+                <table class="w-full min-w-[640px] text-left text-sm">
                     <thead class="border-b border-ink-700 bg-ink-850 text-xs uppercase tracking-wide text-zinc-500">
                         <tr>
-                            <th class="px-4 py-3 font-semibold">Vídeo</th>
-                            <th class="px-4 py-3 font-semibold">Tipo</th>
-                            <th class="px-4 py-3 font-semibold">Classif.</th>
-                            <th class="px-4 py-3 font-semibold">Valor</th>
-                            <th class="hidden px-4 py-3 font-semibold 2xl:table-cell">Duração</th>
-                            <th class="px-4 py-3 font-semibold">Espaço</th>
-                            <th class="hidden px-4 py-3 font-semibold 2xl:table-cell">Cadastro</th>
-                            <th class="px-4 py-3 font-semibold">Visualizações</th>
-                            <th class="px-4 py-3 text-right font-semibold">Ações</th>
+                            <th class="px-3 py-3 font-semibold">Vídeo</th>
+                            <th class="hidden px-3 py-3 font-semibold 2xl:table-cell">Tipo</th>
+                            <th class="hidden px-3 py-3 font-semibold 2xl:table-cell">Duração</th>
+                            <th class="px-3 py-3 font-semibold">Espaço</th>
+                            <th class="hidden px-3 py-3 font-semibold 2xl:table-cell">Cadastro</th>
+                            <th class="px-3 py-3 font-semibold">Visualizações</th>
+                            <th class="px-3 py-3 text-right font-semibold">Ações</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-ink-700/70">
                         @foreach ($videos as $video)
                             <tr class="transition hover:bg-ink-850/60">
-                                <td class="px-4 py-3">
+                                <td class="px-3 py-3">
                                     <div class="flex items-center gap-3">
                                         <img src="{{ $video->coverUrl() }}" alt="" loading="lazy" class="h-14 w-10 shrink-0 rounded-md object-cover ring-1 ring-ink-700">
                                         <div class="min-w-0">
@@ -55,23 +53,21 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-4 py-3 text-zinc-300">{{ $video->genre->label() }}</td>
-                                <td class="px-4 py-3"><x-rating-badge :rating="$video->age_rating" /></td>
-                                <td class="whitespace-nowrap px-4 py-3 text-zinc-200"><x-money :cents="$video->price_cents" /></td>
-                                <td class="hidden px-4 py-3 text-zinc-300 2xl:table-cell">{{ $video->formattedDuration() ?? '—' }}</td>
-                                <td class="px-4 py-3 whitespace-nowrap text-zinc-300" title="Vídeo {{ $video->formattedSize() }} + capa">
+                                <td class="hidden px-3 py-3 text-zinc-300 2xl:table-cell">{{ $video->genre->label() }}</td>
+                                <td class="hidden px-3 py-3 text-zinc-300 2xl:table-cell">{{ $video->formattedDuration() ?? '—' }}</td>
+                                <td class="px-3 py-3 whitespace-nowrap text-zinc-300" title="Vídeo {{ $video->formattedSize() }} + capa">
                                     {{ $video->formattedDiskUsage() }}
                                 </td>
-                                <td class="hidden px-4 py-3 text-zinc-400 2xl:table-cell">
+                                <td class="hidden px-3 py-3 text-zinc-400 2xl:table-cell">
                                     {{ $video->created_at->format('d/m/Y') }}
                                     @if ($video->user)
                                         <span class="block text-xs text-zinc-600">por {{ strtok($video->user->name, ' ') }}</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 whitespace-nowrap text-zinc-300" title="Aberturas do link fixo">
+                                <td class="px-3 py-3 whitespace-nowrap text-zinc-300" title="Aberturas do link fixo">
                                     <x-icon name="eye" class="mr-1 inline size-4 -translate-y-px text-zinc-500" />{{ number_format((int) $video->views_total, 0, ',', '.') }}
                                 </td>
-                                <td class="px-4 py-3">
+                                <td class="px-3 py-3">
                                     <div class="flex items-center justify-end gap-1">
                                         <button type="button" class="btn btn-ghost px-2.5 py-1.5" title="Assistir (prévia)"
                                                 @click="$store.player.open(@js($video->toPlayerPayload()))">

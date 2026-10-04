@@ -132,13 +132,17 @@ class FilmLinkTest extends TestCase
         $video = $this->makeVideo();
         $video->update(['price_cents' => 4990]);
 
-        $this->actingAs($this->master)->get('/videos')->assertSee('R$ ••••')->assertDontSee('49,90');
+        $edit = "/videos/{$video->id}/edit";
+
+        // A lista de vídeos não mostra mais o valor; ele só aparece na edição, com o olhinho liberado.
+        $this->actingAs($this->master)->get('/videos')->assertOk()->assertDontSee('49,90')->assertDontSee('R$ ••••');
+        $this->actingAs($this->master)->get($edit)->assertSee('oculto · em branco mantém')->assertDontSee('49,90');
         $this->actingAs($this->master)->post('/valores/mostrar', ['password' => 'errada'])->assertSessionHas('finance_error');
         $this->actingAs($this->master)->post('/valores/mostrar', ['password' => 'password'])->assertSessionHas('success');
-        $this->actingAs($this->master)->get('/videos')->assertSee('R$ 49,90');
+        $this->actingAs($this->master)->get($edit)->assertSee('value="49,90"', false);
 
         $this->travel(16)->minutes();
-        $this->actingAs($this->master)->get('/videos')->assertDontSee('49,90');
+        $this->actingAs($this->master)->get($edit)->assertDontSee('49,90');
     }
 
     public function test_player_opens_in_the_video_shape(): void
@@ -150,7 +154,7 @@ class FilmLinkTest extends TestCase
 
         $this->assertTrue($vertical->isVertical());
         $this->assertFalse($horizontal->isVertical());
-        $this->assertStringContainsString('vertical: true }', $this->get("/filme/{$vertical->slug}")->getContent());
-        $this->assertStringContainsString('vertical: false }', $this->get("/filme/{$horizontal->slug}")->getContent());
+        $this->assertStringContainsString('vertical: true, ratio: 1.7778', $this->get("/filme/{$vertical->slug}")->getContent());
+        $this->assertStringContainsString('vertical: false, ratio: 0.5625', $this->get("/filme/{$horizontal->slug}")->getContent());
     }
 }

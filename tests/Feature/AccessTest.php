@@ -55,8 +55,10 @@ class AccessTest extends TestCase
     {
         $master = User::factory()->master()->create();
 
-        $this->actingAs($master)->get('/dashboard')->assertOk()->assertSee('Visualizações por dia')->assertSee('Usuários')->assertSee('Configurações')->assertDontSee('Financeiro');
-        $this->actingAs($master)->get('/videos')->assertOk();
+        $this->actingAs($master)->get('/dashboard')->assertOk()->assertSee('Visualizações por dia')->assertSee('Configurações')->assertDontSee('Usuários')->assertDontSee('Financeiro');
+        // Usuários saiu do menu lateral; o acesso fica em Configurações.
+        $this->actingAs($master)->get('/configuracoes')->assertOk()->assertSee(route('members.index'));
+        $this->actingAs($master)->get('/videos')->assertOk()->assertDontSee('>Valor<', false)->assertDontSee('>Classif.<', false);
         $this->actingAs($master)->get('/videos/create')->assertOk()->assertSee('Classificação indicativa');
     }
 

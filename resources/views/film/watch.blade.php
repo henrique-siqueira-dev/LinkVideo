@@ -11,15 +11,17 @@
     @endif
 
     {{-- O layout se ajusta ao formato do vídeo: horizontal ocupa a largura toda;
-         vertical (gravado no celular) fica alto e, no computador, com as informações ao lado. --}}
-    <div x-data="{ vertical: @js((bool) $video->isVertical()) }" :class="vertical && 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-10'">
+         vertical (gravado no celular) fica alto e, no computador, com as informações ao lado.
+         ratio = altura/largura: no celular o vídeo em pé fica só da altura que cabe na largura (sem faixa preta). --}}
+    <div x-data="{ vertical: @js((bool) $video->isVertical()), ratio: @js($video->video_width && $video->video_height ? round($video->video_height / $video->video_width, 4) : 16 / 9) }" :class="vertical && 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-10'">
         <div class="overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-ink-700" oncontextmenu="return false"
              :class="vertical ? 'mx-auto w-fit max-w-full lg:mx-0' : 'w-full'">
             <video class="block bg-black" controls playsinline preload="metadata"
                    controlslist="nodownload noremoteplayback" disableremoteplayback
                    oncontextmenu="return false" draggable="false"
-                   :class="vertical ? 'h-[min(80svh,900px)] w-auto max-w-full' : 'aspect-video max-h-[80svh] w-full'"
-                   @loadedmetadata="vertical = $el.videoHeight > $el.videoWidth"
+                   :class="vertical ? 'w-auto max-w-full' : 'aspect-video max-h-[80svh] w-full'"
+                   :style="vertical ? `height: min(80svh, 900px, calc((100vw - 2rem) * ${ratio}))` : ''"
+                   @loadedmetadata="vertical = $el.videoHeight > $el.videoWidth; if ($el.videoWidth) ratio = $el.videoHeight / $el.videoWidth"
                    poster="{{ $coverUrl }}" src="{{ $streamUrl }}">
                 Seu navegador não suporta a reprodução deste vídeo.
             </video>
