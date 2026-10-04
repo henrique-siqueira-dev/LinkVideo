@@ -84,6 +84,29 @@ class VideoUploadTest extends TestCase
         $this->assertEmpty(Storage::disk('local')->files('uploads-tmp'));
     }
 
+    public function test_upload_queue_page_and_json_store_return_the_fixed_link(): void
+    {
+        $this->actingAs($this->master)->get('/videos/create')
+            ->assertOk()->assertSee('Adicionar outro filme')->assertSee('Carregar')
+            ->assertSee('Tamanho máximo por envio')->assertSee('4,0 GB');
+
+        // Erro de preenchimento: o upload do vídeo continua válido para tentar de novo.
+        $token = $this->uploadInChunks($this->fakeMp4(3000));
+        $this->actingAs($this->master)
+            ->postJson('/videos', ['title' => '', 'genre' => 'drama', 'age_rating' => '12', 'video_token' => $token,
+                'cover' => UploadedFile::fake()->image('c.png')])
+            ->assertStatus(422)->assertJsonValidationErrors('title');
+
+        $this->actingAs($this->master)
+            ->post('/videos', ['title' => 'Filme da Fila', 'genre' => 'drama', 'age_rating' => '12', 'price' => '49,90',
+                'video_token' => $token, 'cover' => UploadedFile::fake()->image('c.png')], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('title', 'Filme da Fila')
+            ->assertJsonPath('fixed_url', route('film.show', 'filme-da-fila'));
+
+        $this->assertSame(4990, Video::sole()->price_cents);
+    }
+
     public function test_logged_user_can_stream_with_range_and_guest_cannot(): void
     {
         $token = $this->uploadInChunks($this->fakeMp4(5000));

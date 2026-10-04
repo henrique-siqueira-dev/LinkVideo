@@ -12,6 +12,11 @@ function formatMoney(input) {
     input.value = (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-document.addEventListener('input', (event) => {
-    if (event.target.matches?.('[data-money]')) formatMoney(event.target);
-});
+// Fase de captura: formata ANTES de outros ouvintes (ex.: x-model do Alpine) lerem o valor.
+document.addEventListener(
+    'input',
+    (event) => {
+        if (event.target.matches?.('[data-money]')) formatMoney(event.target);
+    },
+    true,
+);

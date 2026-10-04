@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Video;
+use App\Models\VideoDailyView;
 use App\Support\ProtectedMedia;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -20,7 +21,12 @@ class FilmController extends Controller
     {
         $video = $this->find($slug);
 
-        $response = response()->view('client.watch', [
+        // Conta a visualização (não conta prévia de robôs nem o master conferindo pelo painel).
+        if (! VideoDailyView::isBot($request) && ! $request->user()?->isMaster()) {
+            VideoDailyView::record($video);
+        }
+
+        $response = response()->view('film.watch', [
             'video' => $video,
             'preview' => false,
             'viewerName' => null,

@@ -42,6 +42,8 @@
         <input type="hidden" name="video_name" :value="name">
         <input type="hidden" name="video_size" :value="size">
         <input type="hidden" name="duration" :value="duration">
+        <input type="hidden" name="video_width" :value="width">
+        <input type="hidden" name="video_height" :value="height">
 
         <div class="space-y-6 lg:col-span-2">
             {{-- Informações --}}

@@ -3,30 +3,13 @@
     <p class="mt-1 text-sm text-zinc-400">Ajustes do sistema. As alterações ficam registradas em Atividades.</p>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <form method="POST" action="{{ route('settings.update') }}" class="card space-y-6 p-5 sm:p-6"
-              x-data="{ text: @js(old('whatsapp_template', $template)), sample: { nome: 'Ana', video: 'Amor em Lisboa', link: '{{ url('/assistir') }}/AbC123...', valor: 'R$ 49,90' } }">
+        <form method="POST" action="{{ route('settings.update') }}" class="card space-y-6 p-5 sm:p-6">
             @csrf
             @method('PUT')
 
             <div>
-                <h2 class="font-semibold text-white">Mensagem do WhatsApp</h2>
-                <p class="mt-1 text-xs text-zinc-500">
-                    Texto enviado junto com o link. Use <code class="text-zinc-300">{nome}</code>, <code class="text-zinc-300">{video}</code>,
-                    <code class="text-zinc-300">{link}</code> e <code class="text-zinc-300">{valor}</code>. Sem valor cadastrado, a linha do {valor} sai sozinha.
-                </p>
-                <textarea name="whatsapp_template" rows="7" maxlength="1000" x-model="text" class="field-input mt-3 font-mono text-xs leading-relaxed"></textarea>
-                @error('whatsapp_template') <p class="field-error">{{ $message }}</p> @enderror
-                <div class="mt-3 flex items-center justify-between">
-                    <p class="text-xs text-zinc-500">Prévia:</p>
-                    <button type="button" class="text-xs text-brand-400 hover:underline" @click="text = @js($defaultTemplate)">Restaurar padrão</button>
-                </div>
-                <div class="mt-1 whitespace-pre-line rounded-xl bg-[#0b3d2e] p-3 text-sm text-emerald-50"
-                     x-text="text.replaceAll('{nome}', sample.nome).replaceAll('{video}', sample.video).replaceAll('{link}', sample.link).replaceAll('{valor}', sample.valor)"></div>
-            </div>
-
-            <div>
-                <h2 class="font-semibold text-white">Valores financeiros</h2>
-                <p class="mt-1 text-xs text-zinc-500">Depois de digitar a senha no olhinho, por quanto tempo os valores ficam visíveis.</p>
+                <h2 class="font-semibold text-white">Valores ocultos (olhinho)</h2>
+                <p class="mt-1 text-xs text-zinc-500">O valor de venda dos filmes fica oculto. Depois de digitar a senha no olhinho, por quanto tempo ele fica visível.</p>
                 <select name="finance_minutes" class="field-input mt-3 sm:w-56">
                     @foreach ([5, 15, 30, 60] as $minutes)
                         <option value="{{ $minutes }}" @selected((int) old('finance_minutes', $financeMinutes) === $minutes)>{{ $minutes }} minutos</option>

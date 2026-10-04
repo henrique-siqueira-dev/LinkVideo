@@ -31,6 +31,8 @@ class VideoRequest extends FormRequest
             ],
             'video_token' => [$creating ? 'required' : 'nullable', 'uuid'],
             'duration' => ['nullable', 'integer', 'min:0', 'max:604800'],
+            'video_width' => ['nullable', 'integer', 'min:1', 'max:20000'],
+            'video_height' => ['nullable', 'integer', 'min:1', 'max:20000'],
             'price' => ['nullable', 'string', 'max:20', 'regex:/^(R\$\s*)?[\d.]+(,\d{1,2})?$/'],
         ];
     }

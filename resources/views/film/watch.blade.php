@@ -1,5 +1,5 @@
 {{-- Tela de exibição (mesma para todos os links). Sem opção de download. --}}
-<x-layouts.client :title="$video->title" :footer="$footer ?? null">
+<x-layouts.public :title="$video->title" :footer="$footer ?? null">
     @if ($preview)
         <div class="mb-5 flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between">
             <p class="flex items-center gap-2">
@@ -12,7 +12,7 @@
 
     {{-- O layout se ajusta ao formato do vídeo: horizontal ocupa a largura toda;
          vertical (gravado no celular) fica alto e, no computador, com as informações ao lado. --}}
-    <div x-data="{ vertical: false }" :class="vertical && 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-10'">
+    <div x-data="{ vertical: @js((bool) $video->isVertical()) }" :class="vertical && 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-10'">
         <div class="overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-ink-700" oncontextmenu="return false"
              :class="vertical ? 'mx-auto w-fit max-w-full lg:mx-0' : 'w-full'">
             <video class="block bg-black" controls playsinline preload="metadata"
@@ -47,4 +47,4 @@
             @endif
         </div>
     </div>
-</x-layouts.client>
+</x-layouts.public>

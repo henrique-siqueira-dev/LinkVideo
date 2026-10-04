@@ -2,7 +2,7 @@
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">Gerenciar vídeos</h1>
-            <p class="mt-1 text-sm text-zinc-400">Cadastre os vídeos e administre os clientes de cada um.</p>
+            <p class="mt-1 text-sm text-zinc-400">Cadastre os vídeos e copie o link fixo de cada um para enviar ou colocar na resposta automática.</p>
         </div>
         <a href="{{ route('videos.create') }}" class="btn btn-primary self-start sm:self-auto">
             <x-icon name="plus" class="size-4" /> Novo vídeo
@@ -39,7 +39,7 @@
                             <th class="hidden px-4 py-3 font-semibold 2xl:table-cell">Duração</th>
                             <th class="px-4 py-3 font-semibold">Espaço</th>
                             <th class="hidden px-4 py-3 font-semibold 2xl:table-cell">Cadastro</th>
-                            <th class="px-4 py-3 font-semibold">Clientes</th>
+                            <th class="px-4 py-3 font-semibold">Visualizações</th>
                             <th class="px-4 py-3 text-right font-semibold">Ações</th>
                         </tr>
                     </thead>
@@ -68,8 +68,8 @@
                                         <span class="block text-xs text-zinc-600">por {{ strtok($video->user->name, ' ') }}</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 whitespace-nowrap text-zinc-300">
-                                    <x-icon name="link" class="mr-1 inline size-4 -translate-y-px text-zinc-500" />{{ $video->client_links_count }}
+                                <td class="px-4 py-3 whitespace-nowrap text-zinc-300" title="Aberturas do link fixo">
+                                    <x-icon name="eye" class="mr-1 inline size-4 -translate-y-px text-zinc-500" />{{ number_format((int) $video->views_total, 0, ',', '.') }}
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex items-center justify-end gap-1">
@@ -78,18 +78,18 @@
                                             <x-icon name="play" class="size-4" />
                                         </button>
                                         <span x-data="copyButton(@js($video->fixedUrl()))">
-                                            <button type="button" @click="copy()" class="btn btn-secondary whitespace-nowrap px-3 py-1.5 text-xs" title="{{ $video->fixedUrl() }}">
-                                                <x-icon name="copy" class="size-3.5" /> <span x-text="copied ? 'Copiado!' : 'Link fixo'">Link fixo</span>
+                                            <button type="button" @click="copy()" class="btn btn-primary whitespace-nowrap px-3 py-1.5 text-xs" title="{{ $video->fixedUrl() }}">
+                                                <x-icon name="copy" class="size-3.5" /> <span x-text="copied ? 'Copiado!' : 'Copiar link fixo'">Copiar link fixo</span>
                                             </button>
                                         </span>
-                                        <a href="{{ route('videos.clients.index', $video) }}" class="btn btn-primary whitespace-nowrap px-3 py-1.5 text-xs">
-                                            <x-icon name="link" class="size-3.5" /> Administrar clientes
+                                        <a href="{{ $video->fixedUrl() }}" target="_blank" class="btn btn-ghost px-2.5 py-1.5" title="Abrir o link fixo (sua prévia não conta visualização)">
+                                            <x-icon name="link" class="size-4" />
                                         </a>
                                         <a href="{{ route('videos.edit', $video) }}" class="btn btn-ghost px-2.5 py-1.5" title="Editar vídeo">
                                             <x-icon name="pencil" class="size-4" />
                                         </a>
                                         <form method="POST" action="{{ route('videos.destroy', $video) }}"
-                                              onsubmit="return confirm(@js('Excluir “'.$video->title.'”? O arquivo de vídeo, a capa e os links de todos os clientes deste vídeo serão apagados.'))">
+                                              onsubmit="return confirm(@js('Excluir “'.$video->title.'”? O arquivo de vídeo e a capa serão apagados e o link fixo para de funcionar.'))">
                                             @csrf
                                             @method('DELETE')
                                             <button class="btn btn-ghost px-2.5 py-1.5 hover:text-brand-400" title="Excluir vídeo">

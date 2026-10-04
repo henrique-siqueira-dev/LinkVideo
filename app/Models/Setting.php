@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 class Setting extends Model
 {
     public const DEFAULTS = [
-        'whatsapp_template' => "Olá, {nome}! Segue o seu link para assistir \"{video}\":\n{link}\nValor: {valor}\n\nO link é pessoal e funciona em um único aparelho.",
         'finance_minutes' => '15',
     ];
 

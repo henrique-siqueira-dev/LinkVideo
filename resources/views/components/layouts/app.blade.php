@@ -5,8 +5,6 @@
     $navItems = [
         ['route' => 'dashboard', 'active' => 'dashboard', 'label' => 'Início', 'icon' => 'grid', 'master' => false],
         ['route' => 'videos.index', 'active' => ['videos.index', 'videos.create', 'videos.edit'], 'label' => 'Vídeos', 'icon' => 'film', 'master' => true],
-        ['route' => 'clients.index', 'active' => ['clients.*', 'videos.clients.*'], 'label' => 'Clientes', 'icon' => 'card', 'master' => true],
-        ['route' => 'finance.index', 'active' => 'finance.index', 'label' => 'Financeiro', 'icon' => 'money', 'master' => true],
         ['route' => 'members.index', 'active' => 'members.*', 'label' => 'Usuários', 'icon' => 'users', 'master' => true],
         ['route' => 'activities.index', 'active' => 'activities.*', 'label' => 'Atividades', 'icon' => 'clock', 'master' => true],
         ['route' => 'settings.edit', 'active' => 'settings.*', 'label' => 'Configurações', 'icon' => 'cog', 'master' => true],

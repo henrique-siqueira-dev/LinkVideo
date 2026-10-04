@@ -1,9 +1,10 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 import { videoUploader } from './video-uploader';
-import { copyButton } from './client-links';
+import { copyButton } from './copy';
 import './money';
 import { barChart } from './charts';
+import { uploadQueue } from './upload-queue';
 
 /**
  * Modal do player: qualquer botão "Assistir" chama $store.player.open(video).
@@ -39,6 +40,7 @@ Alpine.data('coverPreview', (initialUrl = null) => ({
 Alpine.data('videoUploader', videoUploader);
 Alpine.data('copyButton', copyButton);
 Alpine.data('barChart', barChart);
+Alpine.data('uploadQueue', uploadQueue);
 
 window.Alpine = Alpine;
 Alpine.start();

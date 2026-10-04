@@ -11,6 +11,7 @@ use App\Support\Bytes;
 use App\Support\ChunkedUpload;
 use App\Support\Finance;
 use App\Support\Money;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +24,7 @@ class VideoController extends Controller
         $filters = $request->only(['q', 'genre', 'rating']);
 
         return view('videos.index', [
-            'videos' => Video::query()->with('user')->withCount('clientLinks')->filter($filters)->latest()->paginate(20)->withQueryString(),
+            'videos' => Video::query()->with('user')->withSum('dailyViews as views_total', 'views')->filter($filters)->latest()->paginate(20)->withQueryString(),
             'filters' => $filters,
             'genres' => Genre::options(),
             'ratings' => AgeRating::options(),
@@ -34,17 +35,25 @@ class VideoController extends Controller
         ]);
     }
 
+    /** Fila de cadastro: vários filmes no mesmo formulário, enviados um de cada vez. */
     public function create(): View
     {
-        return view('videos.form', $this->formData(new Video));
+        $data = $this->formData(new Video);
+        $data['upload'] += [
+            'storeUrl' => route('videos.store'),
+            'batchMaxBytes' => config('linkvideo.uploads.batch_max_mb') * 1024 * 1024,
+            'batchMaxLabel' => Bytes::human(config('linkvideo.uploads.batch_max_mb') * 1024 * 1024),
+        ];
+
+        return view('videos.queue', $data);
     }
 
-    public function store(VideoRequest $request, ChunkedUpload $uploads): RedirectResponse
+    public function store(VideoRequest $request, ChunkedUpload $uploads): RedirectResponse|JsonResponse
     {
         $upload = $uploads->claim($request->validated('video_token'), $request->user()->id);
 
         $video = Video::create([
-            ...$request->safe()->only(['title', 'description', 'genre', 'age_rating', 'duration']),
+            ...$request->safe()->only(['title', 'description', 'genre', 'age_rating', 'duration', 'video_width', 'video_height']),
             'price_cents' => Money::parse($request->validated('price')),
             'user_id' => $request->user()->id,
             'cover_path' => $request->file('cover')->store('covers', 'local'),
@@ -55,6 +64,14 @@ class VideoController extends Controller
         ]);
 
         ActivityLog::record('video.created', "Cadastrou o vídeo “{$video->title}” ({$video->formattedSize()})", $video);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'id' => $video->id,
+                'title' => $video->title,
+                'fixed_url' => $video->fixedUrl(),
+            ], 201);
+        }
 
         return redirect()->route('videos.index')->with('success', "Vídeo “{$video->title}” cadastrado com sucesso.");
     }
@@ -84,6 +101,8 @@ class VideoController extends Controller
                 'video_size' => $upload['size'],
                 'video_original_name' => $upload['original_name'],
                 'duration' => $request->validated('duration'),
+                'video_width' => $request->validated('video_width'),
+                'video_height' => $request->validated('video_height'),
             ];
         }
 
@@ -108,9 +127,8 @@ class VideoController extends Controller
 
     public function destroy(Video $video): RedirectResponse
     {
-        $clients = $video->clientLinks()->count();
         $video->delete();
-        ActivityLog::record('video.deleted', "Excluiu o vídeo “{$video->title}”".($clients ? " e os links de {$clients} cliente(s)" : ''), $video);
+        ActivityLog::record('video.deleted', "Excluiu o vídeo “{$video->title}” (o link fixo dele parou de funcionar)", $video);
 
         return redirect()->route('videos.index')->with('success', "Vídeo “{$video->title}” excluído.");
     }

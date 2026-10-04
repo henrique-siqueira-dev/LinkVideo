@@ -17,6 +17,9 @@ return [
         // Tamanho máximo do vídeo, em MB.
         'video_max_mb' => (int) env('VIDEO_MAX_MB', 4096),
 
+        // Fila de cadastro: soma máxima dos vídeos enviados de uma vez, em MB.
+        'batch_max_mb' => (int) env('VIDEO_BATCH_MAX_MB', 4096),
+
         // Tamanho máximo da capa, em KB.
         'cover_max_kb' => (int) env('COVER_MAX_KB', 5120),
 

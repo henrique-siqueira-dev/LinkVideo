@@ -11,7 +11,7 @@
 
     <template x-if="$store.player.video">
         {{-- vertical = vídeo gravado em pé (celular): no computador fica ao lado das informações. --}}
-        <div x-data="{ vertical: false }"
+        <div x-data="{ vertical: !!$store.player.video?.vertical }"
              class="relative flex max-h-full w-full flex-col overflow-hidden bg-ink-900 shadow-2xl shadow-black sm:rounded-2xl sm:border sm:border-ink-700"
              :class="vertical ? 'max-w-4xl md:flex-row' : 'max-w-5xl'"
              x-transition:enter="transition duration-200 ease-out"

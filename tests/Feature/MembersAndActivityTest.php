@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Enums\AgeRating;
 use App\Enums\Genre;
 use App\Models\ActivityLog;
-use App\Models\ClientLink;
 use App\Models\User;
 use App\Models\Video;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,7 +51,6 @@ class MembersAndActivityTest extends TestCase
         $regular = User::factory()->create();
         $this->actingAs($regular)->get('/usuarios')->assertForbidden();
         $this->actingAs($regular)->get('/atividades')->assertForbidden();
-        $this->actingAs($regular)->get('/financeiro')->assertForbidden();
     }
 
     public function test_edit_password_and_delete_keep_the_log(): void
@@ -86,13 +84,12 @@ class MembersAndActivityTest extends TestCase
             'user_id' => $this->master->id, 'title' => 'Amor em Lisboa', 'genre' => Genre::Romance, 'age_rating' => AgeRating::Doze,
             'cover_path' => 'covers/c.png', 'video_path' => 'videos/v.mp4', 'video_mime' => 'video/mp4', 'video_size' => 1,
         ]);
-        $this->actingAs($this->master)->post("/videos/{$video->id}/clientes", ['client_name' => 'Ana Souza']);
-        $link = ClientLink::sole();
-        $this->actingAs($this->master)->post("/clientes/{$link->id}/liberar");
-        $this->actingAs($this->master)->delete("/clientes/{$link->id}");
+        $this->actingAs($this->master)->put("/videos/{$video->id}", ['title' => 'Amor em Lisboa', 'genre' => 'drama', 'age_rating' => '14']);
+        $this->actingAs($this->master)->delete("/videos/{$video->id}");
 
         $actions = ActivityLog::orderBy('id')->pluck('action')->all();
-        $this->assertSame(['auth.failed', 'auth.login', 'client.created', 'client.released', 'client.deleted'], $actions);
+        $this->assertSame(['auth.failed', 'auth.login', 'video.updated', 'video.deleted'], $actions);
+        $this->assertSame(['genre', 'age_rating'], ActivityLog::where('action', 'video.updated')->sole()->properties['campos']);
 
         $failed = ActivityLog::where('action', 'auth.failed')->sole();
         $this->assertNull($failed->user_id);
@@ -101,10 +98,10 @@ class MembersAndActivityTest extends TestCase
         $this->assertSame('Chrome · Windows', $failed->deviceLabel());
 
         $this->actingAs($this->master)->get('/atividades')
-            ->assertOk()->assertSee('Cadastrou o cliente Ana Souza')->assertSee('Senha errada')->assertSee('200.10.20.30');
-        $this->actingAs($this->master)->get('/atividades?group=client')
-            ->assertSee('Excluiu o cliente Ana Souza')->assertDontSee('Entrou no sistema');
+            ->assertOk()->assertSee('Editou o vídeo “Amor em Lisboa”')->assertSee('Senha errada')->assertSee('200.10.20.30');
+        $this->actingAs($this->master)->get('/atividades?group=video')
+            ->assertSee('Excluiu o vídeo “Amor em Lisboa”')->assertDontSee('Entrou no sistema');
         $this->actingAs($this->master)->get('/atividades?group=failed')
-            ->assertSee('Tentativa de login com senha errada')->assertDontSee('Cadastrou o cliente');
+            ->assertSee('Tentativa de login com senha errada')->assertDontSee('Excluiu o vídeo');
     }
 }

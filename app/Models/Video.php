@@ -28,6 +28,8 @@ class Video extends Model
         'video_mime',
         'video_size',
         'duration',
+        'video_width',
+        'video_height',
     ];
 
     protected function casts(): array
@@ -37,6 +39,8 @@ class Video extends Model
             'age_rating' => AgeRating::class,
             'video_size' => 'integer',
             'duration' => 'integer',
+            'video_width' => 'integer',
+            'video_height' => 'integer',
             'price_cents' => 'integer',
         ];
     }
@@ -58,9 +62,9 @@ class Video extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function clientLinks(): HasMany
+    public function dailyViews(): HasMany
     {
-        return $this->hasMany(ClientLink::class);
+        return $this->hasMany(VideoDailyView::class);
     }
 
     public function scopeFilter(Builder $query, array $filters): Builder
@@ -124,6 +128,12 @@ class Video extends Model
         return $minutes > 0 ? "{$minutes}min" : "{$seconds}s";
     }
 
+    /** Vídeo gravado em pé (celular)? null quando o formato ainda não é conhecido. */
+    public function isVertical(): ?bool
+    {
+        return $this->video_width && $this->video_height ? $this->video_height > $this->video_width : null;
+    }
+
     public function formattedSize(): string
     {
         return Bytes::human($this->video_size);
@@ -171,6 +181,7 @@ class Video extends Model
             'cover' => $this->coverUrl(),
             'src' => $this->streamUrl(),
             'mime' => $this->video_mime,
+            'vertical' => (bool) $this->isVertical(),
         ];
     }
 }

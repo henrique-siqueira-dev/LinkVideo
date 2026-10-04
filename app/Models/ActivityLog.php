@@ -23,9 +23,8 @@ class ActivityLog extends Model
     public const GROUPS = [
         'auth' => 'Acessos',
         'video' => 'Vídeos',
-        'client' => 'Clientes',
         'member' => 'Usuários',
-        'finance' => 'Financeiro',
+        'finance' => 'Valores',
         'settings' => 'Configurações',
     ];
 
@@ -68,7 +67,10 @@ class ActivityLog extends Model
 
     public function groupLabel(): string
     {
-        return in_array($this->action, ['auth.failed', 'finance.failed'], true) ? 'Senha errada' : (self::GROUPS[$this->group()] ?? 'Outros');
+        // "client": registros antigos, de quando existiam os links por cliente.
+        return in_array($this->action, ['auth.failed', 'finance.failed'], true)
+            ? 'Senha errada'
+            : (self::GROUPS[$this->group()] ?? ['client' => 'Clientes'][$this->group()] ?? 'Outros');
     }
 
     public function badgeClasses(): string
