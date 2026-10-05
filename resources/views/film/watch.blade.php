@@ -19,8 +19,9 @@
             Seu navegador não suporta a reprodução deste vídeo.
         </video>
 
-        {{-- Logo e título por cima enquanto o filme não está rodando. --}}
-        <div class="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 via-black/30 to-transparent px-4 pb-12 pt-4 transition-opacity duration-500 group-data-[playing]:opacity-0 sm:px-6">
+        {{-- Logo e título por cima enquanto o filme não está rodando. No celular com vídeo deitado
+             o player é baixo: fica só o botão (o título aparece logo abaixo do player). --}}
+        <div class="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 via-black/30 to-transparent px-4 pb-12 pt-4 transition-opacity duration-500 group-data-[playing]:opacity-0 group-data-[vertical=0]:max-sm:hidden sm:px-6">
             <x-logo />
             <p class="mt-3 max-w-xl truncate text-lg font-bold text-white drop-shadow sm:text-xl">{{ $video->title }}</p>
         </div>
@@ -34,10 +35,10 @@
 
         {{-- Clique em qualquer lugar do player: toca com som e abre a tela cheia. --}}
         <button type="button" data-film-start class="absolute inset-0 grid w-full cursor-pointer place-items-center" aria-label="Assistir {{ $video->title }}">
-            <span class="flex flex-col items-center gap-4">
-                <span class="relative grid size-20 place-items-center rounded-full bg-brand-600 text-white shadow-2xl shadow-black/60 ring-8 ring-white/15 transition group-hover:scale-105 sm:size-24">
+            <span class="flex flex-col items-center gap-4 group-data-[vertical=0]:max-sm:gap-3">
+                <span class="relative grid size-20 place-items-center rounded-full bg-brand-600 text-white shadow-2xl shadow-black/60 ring-8 ring-white/15 transition group-hover:scale-105 group-data-[vertical=0]:max-sm:size-16 sm:size-24">
                     <span class="absolute inset-0 animate-ping rounded-full bg-brand-500/30"></span>
-                    <x-icon name="play" class="relative size-9 translate-x-0.5 sm:size-10" />
+                    <x-icon name="play" class="relative size-9 translate-x-0.5 group-data-[vertical=0]:max-sm:size-7 sm:size-10" />
                 </span>
                 <span class="rounded-full bg-black/60 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-sm">
                     <span class="pointer-coarse:hidden">Clique para assistir</span><span class="hidden pointer-coarse:inline">Toque para assistir</span>
