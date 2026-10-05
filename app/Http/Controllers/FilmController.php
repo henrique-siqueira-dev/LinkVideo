@@ -22,9 +22,9 @@ class FilmController extends Controller
     {
         $video = $this->find($slug);
 
-        // Conta a visualização (não conta prévia de robôs nem o master conferindo pelo painel).
+        // Conta a visualização: uma por IP em cada filme. Não conta prévia de robôs nem o master conferindo pelo painel.
         if (! VideoDailyView::isBot($request) && ! $request->user()?->isMaster()) {
-            VideoDailyView::record($video);
+            VideoDailyView::record($video, $request);
         }
 
         $response = response()->view('film.watch', [

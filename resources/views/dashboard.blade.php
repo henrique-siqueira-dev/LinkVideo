@@ -1,7 +1,7 @@
 <x-layouts.app title="Início">
     <div class="flex flex-col gap-1">
         <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">Olá, {{ strtok(auth()->user()->name, ' ') }}</h1>
-        <p class="text-sm text-zinc-400">{{ $isMaster ? 'Quantas vezes os links fixos dos filmes foram abertos. A biblioteca está logo abaixo.' : 'Escolha um vídeo e clique em assistir.' }}</p>
+        <p class="text-sm text-zinc-400">{{ $isMaster ? 'Quantas pessoas abriram os links fixos dos filmes (cada IP conta uma vez por filme). A biblioteca está logo abaixo.' : 'Escolha um vídeo e clique em assistir.' }}</p>
     </div>
 
     @if ($isMaster)
@@ -31,7 +31,7 @@
 
         {{-- Gráficos (uma série por gráfico) --}}
         <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <x-chart-card title="Visualizações por dia" subtitle="Últimos 30 dias · aberturas dos links fixos" series-label="Visualizações"
+            <x-chart-card title="Visualizações por dia" subtitle="Últimos 30 dias · 1 por IP em cada filme" series-label="Visualizações"
                           :labels="$daily['labels']" :values="$daily['views']" />
             <x-chart-card title="Filmes mais assistidos" subtitle="Últimos 30 dias · top 5" series-label="Visualizações"
                           :labels="$topVideos->pluck('title')->all()" :values="$topVideos->pluck('views_period')->map(fn ($v) => (int) $v)->all()"

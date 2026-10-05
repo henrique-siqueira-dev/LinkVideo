@@ -64,7 +64,7 @@
                                         <span class="block text-xs text-zinc-600">por {{ strtok($video->user->name, ' ') }}</span>
                                     @endif
                                 </td>
-                                <td class="px-3 py-3 whitespace-nowrap text-zinc-300" title="Aberturas do link fixo">
+                                <td class="px-3 py-3 whitespace-nowrap text-zinc-300" title="Pessoas (IPs diferentes) que abriram o link fixo">
                                     <x-icon name="eye" class="mr-1 inline size-4 -translate-y-px text-zinc-500" />{{ number_format((int) $video->views_total, 0, ',', '.') }}
                                 </td>
                                 <td class="px-3 py-3">

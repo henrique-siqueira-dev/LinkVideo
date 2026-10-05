@@ -118,18 +118,30 @@ class FilmLinkTest extends TestCase
             ->assertOk()->assertSee('Copiar link fixo')->assertSee("/filme/{$video->slug}")->assertDontSee('Administrar clientes');
     }
 
-    public function test_views_are_counted_without_bots_or_master_preview(): void
+    public function test_views_are_counted_once_per_ip_without_bots_or_master_preview(): void
     {
         $video = $this->makeVideo();
-        $browser = ['HTTP_USER_AGENT' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1'];
+        $other = $this->makeVideo('Noite no Porto');
+        $open = fn (Video $film, string $ip, string $agent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1') =>
+            $this->call('GET', "/filme/{$film->slug}", [], [], [], ['REMOTE_ADDR' => $ip, 'HTTP_USER_AGENT' => $agent])->assertOk();
 
-        $this->call('GET', "/filme/{$video->slug}", [], [], [], $browser)->assertOk();
-        $this->call('GET', "/filme/{$video->slug}", [], [], [], $browser)->assertOk();
+        // Mesmo IP atualizando a página: conta uma vez só.
+        $open($video, '200.10.20.30');
+        $open($video, '200.10.20.30');
+        $open($video, '200.10.20.30');
+        // Outro IP: mais um. O mesmo IP em outro filme conta para aquele filme.
+        $open($video, '177.55.66.77');
+        $open($other, '200.10.20.30');
+        // IPv6: o mesmo aparelho troca o final do endereço (mesma rede /64) e não conta de novo.
+        $open($video, '2804:7f3:f801:15:1157:a37a:3d9f:16d6');
+        $open($video, '2804:7f3:f801:15:aaaa:bbbb:cccc:dddd');
+        $open($video, '2804:7f3:f801:99::1');
         // Prévia do WhatsApp e master conferindo pelo painel não contam.
-        $this->call('GET', "/filme/{$video->slug}", [], [], [], ['HTTP_USER_AGENT' => 'WhatsApp/2.24.1 A'])->assertOk();
+        $open($video, '189.1.2.3', 'WhatsApp/2.24.1 A');
         $this->actingAs($this->master)->get("/filme/{$video->slug}")->assertOk();
 
-        $this->assertSame(2, (int) VideoDailyView::where('video_id', $video->id)->sum('views'));
+        $this->assertSame(4, (int) VideoDailyView::where('video_id', $video->id)->sum('views'));
+        $this->assertSame(1, (int) VideoDailyView::where('video_id', $other->id)->sum('views'));
 
         $this->actingAs($this->master)->get('/dashboard')
             ->assertOk()->assertSee('Visualizações por dia')->assertSee('Filmes mais assistidos')->assertSee('Amor em Lisboa');
