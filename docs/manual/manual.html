@@ -128,7 +128,7 @@
   <p>O linkVideo é um painel para guardar filmes e entregar cada um por meio de um <strong>link fixo</strong>. Só os usuários do painel (masters) fazem login. Quem recebe o link não precisa de conta: toca e assiste.</p>
   <ul>
     <li>Cada filme cadastrado ganha <strong>um link fixo</strong>, por exemplo <code>…/linkvideo/filme/noite-no-porto</code>. Ele <strong>nunca muda</strong>, mesmo que você edite o título, troque a capa ou envie outro arquivo de vídeo. Por isso pode ir direto para a resposta automática do WhatsApp.</li>
-    <li>Quem abre o link assiste na hora, no celular ou no computador, com <strong>play, volume e tela cheia</strong>. O player <strong>não tem opção de baixar</strong>.</li>
+    <li>Quem abre o link vê a capa com um <strong>botão grande de assistir</strong>. Um toque e o filme começa <strong>com som e em tela cheia</strong>, no celular ou no computador. O player <strong>não tem opção de baixar</strong>.</li>
     <li>O player <strong>se ajusta ao formato</strong> do vídeo: gravado em pé (celular) ou deitado.</li>
     <li>Dá para cadastrar <strong>vários filmes de uma vez</strong> e receber todos os links no final.</li>
     <li>O <strong>Início</strong> mostra quantas vezes os links foram abertos, por dia e por filme.</li>
@@ -195,7 +195,7 @@
   <ol class="steps">
     <li>Clique em <strong>Novo vídeo</strong>. Abre a fila com o <strong>Filme 1</strong>.</li>
     <li>Preencha <strong>título</strong>, <strong>descrição</strong>, <strong>tipo</strong> (romance, drama, ação…), <strong>valor de venda</strong> e <strong>classificação indicativa</strong> (Livre, 10, 12, 14, 16 ou 18 anos). No valor, digite só os números: <code>4990</code> vira <strong>49,90</strong>.</li>
-    <li>Escolha a <strong>capa</strong> (JPG, PNG ou WEBP, até 5 MB; ideal em pé, 2:3, ex. 800×1200) e o <strong>arquivo de vídeo</strong>.</li>
+    <li>Escolha a <strong>capa</strong> (JPG, PNG ou WEBP, até 5 MB; ideal em pé, 2:3, ex. 800×1200) e o <strong>arquivo de vídeo</strong>. Capas pesadas são reduzidas automaticamente para o link abrir rápido.</li>
     <li>Para mais filmes, clique em <strong>+ Adicionar outro filme</strong>: aparece um novo bloco com os mesmos campos. <strong>Remover</strong> tira o filme da fila.</li>
     <li>A barra no rodapé mostra quantos filmes estão na fila e o tamanho total. Clique em <strong>Carregar todos os filmes</strong>.</li>
     <li>Os filmes sobem <strong>um de cada vez</strong>, cada um com a sua barra de progresso. <strong>Não feche a página</strong> enquanto carrega — o navegador avisa se você tentar.</li>
@@ -248,23 +248,24 @@
 <!-- 8 -->
 <section>
   <div class="sec-head"><span class="num">8</span><h2>O que quem recebe o link vê</h2></div>
-  <p>Ao abrir o link, a pessoa já vê o player, o título, o tipo, a classificação indicativa e a descrição do filme. Não precisa de cadastro nem de senha.</p>
-  <ul>
-    <li><strong>Vídeo deitado</strong>: ocupa a largura da tela.</li>
-    <li><strong>Vídeo gravado em pé</strong>: fica alto, do tamanho da tela do celular; no computador, as informações ficam ao lado.</li>
-    <li><strong>Controles</strong>: play/pausa, tempo, volume e tela cheia.</li>
-    <li><strong>Sem download</strong>: o player não tem botão de baixar, o clique direito é bloqueado e o endereço do arquivo de vídeo não abre fora da página do filme.</li>
-  </ul>
-  <div class="phones two">
-    <figure><img src="img/12-link-celular-vertical.jpg" alt=""><figcaption>Celular: vídeo gravado em pé</figcaption></figure>
-    <figure><img src="img/11-link-celular-horizontal.jpg" alt=""><figcaption>Celular: vídeo deitado</figcaption></figure>
+  <p>Não precisa de cadastro nem de senha. A tela abre rápido, já com a <strong>capa do filme</strong>, o logo, o título e um <strong>botão grande de play</strong> no meio (“Toque para assistir” no celular, “Clique para assistir” no computador). Enquanto a pessoa vê a capa, o vídeo já vai sendo carregado.</p>
+  <ol class="steps">
+    <li><strong>Um toque no botão</strong> (ou em qualquer lugar do player): o filme começa <strong>com som</strong> e em <strong>tela cheia</strong>. No celular Android, o vídeo deitado já gira a tela.</li>
+    <li>Aparecem os <strong>controles</strong>: pausa, volume, barra de tempo e sair da tela cheia. Se a internet engasgar, aparece <strong>“Carregando…”</strong>.</li>
+    <li>Fora da tela cheia, o <strong>vídeo em pé</strong> ocupa a altura da tela e o <strong>deitado</strong>, a largura; nas laterais aparece a capa desfocada. Abaixo do player ficam o título, o tipo, a classificação e a descrição.</li>
+  </ol>
+  <div class="box tip"><b class="t">Por que precisa de um toque?</b>Nenhum navegador deixa um site começar um vídeo com som ou abrir a tela cheia sozinho — vale para qualquer site. Por isso o botão: é um toque só, e o filme já começa com som e em tela cheia.</div>
+  <div class="box rule"><b class="t">Sem download</b>O player não tem botão de baixar, o clique direito é bloqueado e o endereço do arquivo de vídeo não abre fora da página do filme.</div>
+  <div class="phones">
+    <figure><img src="img/12-link-celular-vertical.jpg" alt=""><figcaption>1. Ao abrir: capa e botão</figcaption></figure>
+    <figure><img src="img/19-link-celular-tocando.jpg" alt=""><figcaption>2. Depois do toque: tela cheia, com som</figcaption></figure>
+    <figure><img src="img/11-link-celular-horizontal.jpg" alt=""><figcaption>Vídeo deitado no celular</figcaption></figure>
   </div>
-  <figure class="wide"><img src="img/09-link-pc-vertical.jpg" alt=""><figcaption>Computador: vídeo gravado em pé com as informações ao lado</figcaption></figure>
-  <figure class="wide"><img src="img/10-link-pc-horizontal.jpg" alt=""><figcaption>Computador: vídeo deitado</figcaption></figure>
+  <figure class="wide"><img src="img/09-link-pc.jpg" alt=""><figcaption>No computador: “Clique para assistir”</figcaption></figure>
 </section>
 
 <!-- 9 -->
-<section>
+<section class="page">
   <div class="sec-head"><span class="num">9</span><h2>Valor de venda e olhinho</h2></div>
   <p>O <strong>valor de venda</strong> é informado no cadastro e serve para o seu controle: ele <strong>não aparece</strong> para quem abre o link nem nas listas. Por segurança, fica escondido também na tela de edição até você digitar a senha.</p>
   <div class="grid2">
@@ -322,6 +323,10 @@
     <dd>Em <strong>Vídeos → Editar</strong>, envie o novo arquivo em <strong>Arquivo de vídeo</strong> e salve. O link continua o mesmo.</dd>
     <dt>Abri o meu link e a visualização não aumentou.</dt>
     <dd>É o esperado: quem está logado no painel não conta, nem a prévia do WhatsApp. Para testar como visitante, abra o link numa aba anônima.</dd>
+    <dt>O filme não começa sozinho quando abro o link.</dt>
+    <dd>É assim em qualquer site: o navegador só libera som e tela cheia depois de um toque. A tela já abre com a capa e o botão grande; um toque e o filme começa.</dd>
+    <dt>A qualidade (HD) depende do quê?</dt>
+    <dd>Do arquivo enviado: o player mostra o vídeo na qualidade original. Cadastre em <strong>1080p ou 720p, MP4 (H.264)</strong>. Arquivos muito pesados demoram mais para começar em internet de celular.</dd>
     <dt>Preciso carregar mais de 4 GB de filmes.</dt>
     <dd>Divida em mais de um envio: carregue uma parte, clique em <strong>Cadastrar mais filmes</strong> e carregue o restante.</dd>
     <dt>O envio de um filme falhou.</dt>
