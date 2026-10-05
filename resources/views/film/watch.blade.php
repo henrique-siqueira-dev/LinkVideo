@@ -1,6 +1,6 @@
-{{-- Tela do link fixo. O filme ocupa a tela já com a capa e o "Carregando…" e começa sozinho
-     (resources/js/film.js). Vídeo em pé: altura da tela; deitado: largura da tela.
-     Sem opção de download: sem botão de baixar e sem clique direito. --}}
+{{-- Tela do link fixo: player centralizado com a capa e o botão grande de assistir. Um clique
+     e o filme toca com som em tela cheia (resources/js/film.js). Vídeo em pé: altura da tela;
+     deitado: largura da tela. Sem opção de download: sem botão de baixar e sem clique direito. --}}
 <x-layouts.public :title="$video->title" :footer="$footer">
     <x-slot:head>
         <link rel="preload" as="image" href="{{ $coverUrl }}" fetchpriority="high">
@@ -11,7 +11,8 @@
         {{-- A própria capa, desfocada, preenche as laterais. --}}
         <div class="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl" style="background-image: url('{{ $coverUrl }}')"></div>
 
-        <video class="absolute inset-0 size-full object-contain" controls playsinline preload="auto"
+        {{-- Os controles (play, volume, tela cheia) aparecem depois do clique em assistir. --}}
+        <video class="absolute inset-0 size-full object-contain" playsinline preload="auto"
                controlslist="nodownload noremoteplayback" disableremoteplayback
                oncontextmenu="return false" draggable="false"
                poster="{{ $coverUrl }}" src="{{ $streamUrl }}">
@@ -24,20 +25,23 @@
             <p class="mt-3 max-w-xl truncate text-lg font-bold text-white drop-shadow sm:text-xl">{{ $video->title }}</p>
         </div>
 
-        <div data-film-loading class="pointer-events-none absolute inset-0 grid place-items-center">
+        <div data-film-loading hidden class="pointer-events-none absolute inset-0 grid place-items-center">
             <div class="flex flex-col items-center gap-3 rounded-2xl bg-black/55 px-6 py-4 backdrop-blur-sm">
                 <span class="size-10 animate-spin rounded-full border-[3px] border-white/20 border-t-white"></span>
                 <span class="text-sm font-medium text-white/90">Carregando…</span>
             </div>
         </div>
 
-        {{-- Começou sem som (o navegador não deixa com som sem um toque) ou não começou:
-             um toque em qualquer lugar ativa o som e, no celular, a tela cheia. --}}
-        <button type="button" data-film-start hidden class="absolute inset-0 grid w-full place-items-center">
-            <span class="flex items-center gap-2.5 rounded-full bg-brand-600 px-6 py-3.5 text-base font-semibold text-white shadow-2xl shadow-black/60 ring-4 ring-white/10">
-                <x-icon data-film-icon="sound" name="volume" class="size-5" />
-                <x-icon data-film-icon="play" name="play" class="hidden size-5" />
-                <span data-film-start-label>Toque para ativar o som</span>
+        {{-- Clique em qualquer lugar do player: toca com som e abre a tela cheia. --}}
+        <button type="button" data-film-start class="absolute inset-0 grid w-full cursor-pointer place-items-center" aria-label="Assistir {{ $video->title }}">
+            <span class="flex flex-col items-center gap-4">
+                <span class="relative grid size-20 place-items-center rounded-full bg-brand-600 text-white shadow-2xl shadow-black/60 ring-8 ring-white/15 transition group-hover:scale-105 sm:size-24">
+                    <span class="absolute inset-0 animate-ping rounded-full bg-brand-500/30"></span>
+                    <x-icon name="play" class="relative size-9 translate-x-0.5 sm:size-10" />
+                </span>
+                <span class="rounded-full bg-black/60 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-sm">
+                    <span class="pointer-coarse:hidden">Clique para assistir</span><span class="hidden pointer-coarse:inline">Toque para assistir</span>
+                </span>
             </span>
         </button>
 
