@@ -1,52 +1,64 @@
-{{-- Tela de exibição (mesma para todos os links). Sem opção de download. --}}
-<x-layouts.public :title="$video->title" :footer="$footer ?? null">
-    @if ($preview)
-        <div class="mb-5 flex flex-col gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between">
-            <p class="flex items-center gap-2">
-                <x-icon name="eye" class="size-4 text-amber-300" />
-                Pré-visualização do master: este acesso <strong>não consome</strong> o link do cliente.
-            </p>
-            <a href="{{ $backUrl }}" class="font-semibold text-amber-200 underline-offset-2 hover:underline">Voltar ao painel</a>
-        </div>
-    @endif
+{{-- Tela do link fixo. O filme ocupa a tela já com a capa e o "Carregando…" e começa sozinho
+     (resources/js/film.js). Vídeo em pé: altura da tela; deitado: largura da tela.
+     Sem opção de download: sem botão de baixar e sem clique direito. --}}
+<x-layouts.public :title="$video->title" :footer="$footer">
+    <x-slot:head>
+        <link rel="preload" as="image" href="{{ $coverUrl }}" fetchpriority="high">
+    </x-slot:head>
 
-    {{-- O layout se ajusta ao formato do vídeo: horizontal ocupa a largura toda;
-         vertical (gravado no celular) fica alto e, no computador, com as informações ao lado.
-         ratio = altura/largura: no celular o vídeo em pé fica só da altura que cabe na largura (sem faixa preta). --}}
-    <div x-data="{ vertical: @js((bool) $video->isVertical()), ratio: @js($video->video_width && $video->video_height ? round($video->video_height / $video->video_width, 4) : 16 / 9) }" :class="vertical && 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-10'">
-        <div class="overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-ink-700" oncontextmenu="return false"
-             :class="vertical ? 'mx-auto w-fit max-w-full lg:mx-0' : 'w-full'">
-            <video class="block bg-black" controls playsinline preload="metadata"
-                   controlslist="nodownload noremoteplayback" disableremoteplayback
-                   oncontextmenu="return false" draggable="false"
-                   :class="vertical ? 'w-auto max-w-full' : 'aspect-video max-h-[80svh] w-full'"
-                   :style="vertical ? `height: min(80svh, 900px, calc((100vw - 2rem) * ${ratio}))` : ''"
-                   @loadedmetadata="vertical = $el.videoHeight > $el.videoWidth; if ($el.videoWidth) ratio = $el.videoHeight / $el.videoWidth"
-                   poster="{{ $coverUrl }}" src="{{ $streamUrl }}">
-                Seu navegador não suporta a reprodução deste vídeo.
-            </video>
+    <div data-film data-vertical="{{ $video->isVertical() ? 1 : 0 }}" oncontextmenu="return false"
+         class="group relative w-full overflow-hidden bg-black data-[vertical=0]:aspect-video data-[vertical=0]:max-h-svh data-[vertical=1]:h-svh">
+        {{-- A própria capa, desfocada, preenche as laterais. --}}
+        <div class="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl" style="background-image: url('{{ $coverUrl }}')"></div>
+
+        <video class="absolute inset-0 size-full object-contain" controls playsinline preload="auto"
+               controlslist="nodownload noremoteplayback" disableremoteplayback
+               oncontextmenu="return false" draggable="false"
+               poster="{{ $coverUrl }}" src="{{ $streamUrl }}">
+            Seu navegador não suporta a reprodução deste vídeo.
+        </video>
+
+        {{-- Logo e título por cima enquanto o filme não está rodando. --}}
+        <div class="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 via-black/30 to-transparent px-4 pb-12 pt-4 transition-opacity duration-500 group-data-[playing]:opacity-0 sm:px-6">
+            <x-logo />
+            <p class="mt-3 max-w-xl truncate text-lg font-bold text-white drop-shadow sm:text-xl">{{ $video->title }}</p>
         </div>
 
-        <div class="mt-6" :class="vertical && 'lg:mt-2'">
-            <div class="flex flex-wrap items-center gap-3">
-                <x-rating-badge :rating="$video->age_rating" />
-                <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ $video->title }}</h1>
+        <div data-film-loading class="pointer-events-none absolute inset-0 grid place-items-center">
+            <div class="flex flex-col items-center gap-3 rounded-2xl bg-black/55 px-6 py-4 backdrop-blur-sm">
+                <span class="size-10 animate-spin rounded-full border-[3px] border-white/20 border-t-white"></span>
+                <span class="text-sm font-medium text-white/90">Carregando…</span>
             </div>
-            <p class="mt-2 text-sm text-zinc-400">
-                {{ $video->genre->label() }}
-                @if ($video->formattedDuration()) <span class="text-ink-600">•</span> {{ $video->formattedDuration() }} @endif
-                <span class="text-ink-600">•</span> {{ $video->age_rating->description() }}
-            </p>
-
-            @if ($video->description)
-                <p class="mt-5 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-zinc-300">{{ $video->description }}</p>
-            @endif
-
-            @if ($viewerName ?? null)
-                <p class="mt-6 inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-zinc-400">
-                    <x-icon name="lock" class="size-3.5" /> Exibição exclusiva para <strong class="text-zinc-200">{{ $viewerName }}</strong>
-                </p>
-            @endif
         </div>
+
+        {{-- Começou sem som (o navegador não deixa com som sem um toque) ou não começou:
+             um toque em qualquer lugar ativa o som e, no celular, a tela cheia. --}}
+        <button type="button" data-film-start hidden class="absolute inset-0 grid w-full place-items-center">
+            <span class="flex items-center gap-2.5 rounded-full bg-brand-600 px-6 py-3.5 text-base font-semibold text-white shadow-2xl shadow-black/60 ring-4 ring-white/10">
+                <x-icon data-film-icon="sound" name="volume" class="size-5" />
+                <x-icon data-film-icon="play" name="play" class="hidden size-5" />
+                <span data-film-start-label>Toque para ativar o som</span>
+            </span>
+        </button>
+
+        <p data-film-error hidden class="absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 rounded-xl bg-black/80 px-4 py-3 text-center text-sm text-zinc-200">
+            Não foi possível carregar o vídeo. Verifique a internet e abra o link de novo.
+        </p>
     </div>
+
+    <main class="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6">
+        <div class="flex flex-wrap items-center gap-3">
+            <x-rating-badge :rating="$video->age_rating" />
+            <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ $video->title }}</h1>
+        </div>
+        <p class="mt-2 text-sm text-zinc-400">
+            {{ $video->genre->label() }}
+            @if ($video->formattedDuration()) <span class="text-ink-600">•</span> {{ $video->formattedDuration() }} @endif
+            <span class="text-ink-600">•</span> {{ $video->age_rating->description() }}
+        </p>
+
+        @if ($video->description)
+            <p class="mt-5 whitespace-pre-line text-sm leading-relaxed text-zinc-300">{{ $video->description }}</p>
+        @endif
+    </main>
 </x-layouts.public>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Video;
+use App\Support\CoverImage;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -22,7 +23,7 @@ class MediaController extends Controller
 
     public function cover(Video $video): BinaryFileResponse
     {
-        return $this->file($video->cover_path, null, [
+        return $this->file(CoverImage::path($video->cover_path), null, [
             'Cache-Control' => 'private, max-age=2592000',
         ]);
     }

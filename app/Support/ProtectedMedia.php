@@ -24,7 +24,8 @@ class ProtectedMedia
     {
         $relative = URL::temporarySignedRoute(
             $route,
-            now()->addHours(self::HOURS),
+            // Validade fechada na hora cheia: o endereço não muda a cada abertura e a capa fica em cache.
+            now()->addHours(self::HOURS)->startOfHour(),
             $parameters + ['k' => static::ipKey($request)],
             absolute: false,
         );

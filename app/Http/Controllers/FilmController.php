@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Video;
 use App\Models\VideoDailyView;
+use App\Support\CoverImage;
 use App\Support\ProtectedMedia;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -28,8 +29,6 @@ class FilmController extends Controller
 
         $response = response()->view('film.watch', [
             'video' => $video,
-            'preview' => false,
-            'viewerName' => null,
             'streamUrl' => ProtectedMedia::signedUrl('film.stream', ['slug' => $video->slug], $request),
             'coverUrl' => ProtectedMedia::signedUrl('film.cover', ['slug' => $video->slug], $request),
             'footer' => config('app.name'),
@@ -55,7 +54,7 @@ class FilmController extends Controller
     {
         $video = $this->authorizeMedia($request, $slug);
 
-        return ProtectedMedia::file($video->cover_path, ['Cache-Control' => 'private, max-age=3600']);
+        return ProtectedMedia::file(CoverImage::path($video->cover_path), ['Cache-Control' => 'private, max-age=3600']);
     }
 
     private function find(string $slug): Video

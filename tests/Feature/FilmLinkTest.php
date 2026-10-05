@@ -7,6 +7,7 @@ use App\Enums\Genre;
 use App\Models\User;
 use App\Models\Video;
 use App\Models\VideoDailyView;
+use App\Support\CoverImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -73,8 +74,15 @@ class FilmLinkTest extends TestCase
             ->assertSee('Amor em Lisboa')
             ->assertSee('controlslist="nodownload', false)
             ->assertSee('oncontextmenu="return false"', false)
+            // Abre rápido: capa pré-carregada, vídeo já buscando e só o JS leve da tela (sem o do painel).
+            ->assertSee('rel="preload" as="image"', false)
+            ->assertSee('preload="auto"', false)
             ->assertDontSee('Exibição exclusiva')
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $html = $this->get("/filme/{$video->slug}")->getContent();
+        $this->assertMatchesRegularExpression('#assets/film-[^"]+\.js#', $html);
+        $this->assertDoesNotMatchRegularExpression('#assets/app-[^"]+\.js#', $html);
 
         $this->get('/filme/nao-existe')->assertNotFound();
     }
@@ -145,6 +153,25 @@ class FilmLinkTest extends TestCase
         $this->actingAs($this->master)->get($edit)->assertDontSee('49,90');
     }
 
+    public function test_big_cover_is_served_as_a_light_copy(): void
+    {
+        if (! function_exists('imagecreatetruecolor')) {
+            $this->markTestSkipped('PHP sem GD');
+        }
+        ob_start();
+        imagepng(imagecreatetruecolor(2400, 3600));
+        Storage::disk('local')->put('covers/grande.png', ob_get_clean());
+
+        $light = CoverImage::path('covers/grande.png');
+        $this->assertSame('covers/otimizadas/grande.jpg', $light);
+        $this->assertSame([1080, 1620], array_slice(getimagesize(Storage::disk('local')->path($light)), 0, 2));
+
+        // Capa trocada/excluída: a cópia leve vai junto. Arquivo que não é imagem: entregue como está.
+        CoverImage::forget('covers/grande.png');
+        Storage::disk('local')->assertMissing($light);
+        $this->assertSame('covers/c.png', CoverImage::path('covers/c.png'));
+    }
+
     public function test_player_opens_in_the_video_shape(): void
     {
         $vertical = $this->makeVideo('Vlog em pé');
@@ -154,7 +181,7 @@ class FilmLinkTest extends TestCase
 
         $this->assertTrue($vertical->isVertical());
         $this->assertFalse($horizontal->isVertical());
-        $this->assertStringContainsString('vertical: true, ratio: 1.7778', $this->get("/filme/{$vertical->slug}")->getContent());
-        $this->assertStringContainsString('vertical: false, ratio: 0.5625', $this->get("/filme/{$horizontal->slug}")->getContent());
+        $this->assertStringContainsString('data-vertical="1"', $this->get("/filme/{$vertical->slug}")->getContent());
+        $this->assertStringContainsString('data-vertical="0"', $this->get("/filme/{$horizontal->slug}")->getContent());
     }
 }

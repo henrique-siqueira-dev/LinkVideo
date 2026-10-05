@@ -8,6 +8,7 @@ use App\Http\Requests\VideoRequest;
 use App\Models\ActivityLog;
 use App\Models\Video;
 use App\Support\Bytes;
+use App\Support\CoverImage;
 use App\Support\ChunkedUpload;
 use App\Support\Finance;
 use App\Support\Money;
@@ -108,6 +109,7 @@ class VideoController extends Controller
 
         if ($request->hasFile('cover')) {
             $oldFiles[] = $video->cover_path;
+            CoverImage::forget($video->cover_path);
             $data['cover_path'] = $request->file('cover')->store('covers', 'local');
         }
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AgeRating;
 use App\Enums\Genre;
 use App\Support\Bytes;
+use App\Support\CoverImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,6 +55,7 @@ class Video extends Model
         // Ao excluir o registro, remove também os arquivos do disco.
         static::deleted(function (Video $video) {
             Storage::disk('local')->delete(array_filter([$video->cover_path, $video->video_path]));
+            CoverImage::forget($video->cover_path);
         });
     }
 
