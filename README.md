@@ -16,21 +16,45 @@ Dashboard onde usuários **master** cadastram vídeos (título, capa, descriçã
 - O conteúdo é conferido pelo tipo real do arquivo (não só pela extensão). Formato recomendado: **MP4 (H.264)**. `.mov` do iPhone em HEVC pode não tocar no Chrome.
 - **Classificação indicativa** brasileira: Livre, 10, 12, 14, 16, 18 (`app/Enums/AgeRating.php`). **Tipos** em `app/Enums/Genre.php`.
 
-## Como rodar (XAMPP no macOS)
+## Como rodar (Docker no macOS)
 
-```bash
-/Applications/XAMPP/xamppfiles/bin/php artisan serve --port=8010
-```
+Mantenha o projeto em `~/Projetos/linkvideo`: o Docker Desktop não compartilha `/Applications` por padrão.
 
-Acesse **http://127.0.0.1:8010**. Banco MySQL do XAMPP `linkvideo` (`utf8mb4_unicode_ci`). Para recriar do zero:
+| Serviço | Endereço |
+|---|---|
+| Sistema | http://localhost:8010 (também abre no celular no mesmo Wi-Fi: `http://<IP do Mac>:8010`) |
+| phpMyAdmin | http://localhost:8082 (entra direto como root) |
+| Banco (MariaDB 10.11) | `127.0.0.1:3318`, banco `linkvideo`, usuário `linkvideo`, senha `linkvideo_local` |
 
-```bash
-/Applications/XAMPP/xamppfiles/bin/php artisan migrate:fresh --seed
-```
+Primeira vez:
 
-O seeder cria os masters com a senha de `MASTER_PASSWORD` do `.env`.
+1. Crie o `.env` e preencha `MASTER_PASSWORD` (senha inicial dos dois masters):
+   ```bash
+   cp .env.example .env
+   ```
+2. Suba os containers (o primeiro build compila extensões do PHP e leva alguns minutos):
+   ```bash
+   docker compose up -d --build --wait
+   ```
+3. Instale as dependências, gere a chave, crie as tabelas e os masters, e compile o CSS/JS:
+   ```bash
+   docker compose exec app composer install
+   docker compose exec app php artisan key:generate
+   docker compose exec app php artisan migrate --seed
+   docker compose run --rm node
+   ```
 
-> O Apache do XAMPP roda como `daemon` e não consegue gravar em `storage/`; por isso o `artisan serve`.
+Entre com um dos e-mails de `config/linkvideo.php` e a senha do `MASTER_PASSWORD`.
+
+No dia a dia:
+
+- `docker compose up -d` liga e `docker compose down` desliga.
+- Comandos do Laravel: `docker compose exec app php artisan ...` (ex.: `migrate` depois de criar uma migration).
+- Alterou CSS/JS: `docker compose run --rm node` (ou `docker compose run --rm node npx vite build --watch` para recompilar a cada alteração).
+- Recriar o banco do zero: `docker compose exec app php artisan migrate:fresh --seed`.
+- `docker compose down -v` apaga também o banco e o `vendor` (volumes do Docker). Os vídeos ficam em `storage/app/private` e não são apagados.
+
+> Os scripts de `scripts/` (pacote de deploy e SQL de instalação) ainda usam o PHP e o MySQL do XAMPP.
 
 ## Publicar online
 
@@ -64,7 +88,7 @@ Nunca envie `database/sql/`, `deploy/` ou o `.env` para dentro do `www`.
 
 ## Front-end
 
-Blade + Tailwind CSS 4 + Alpine.js, compilados com Vite (`public/build`). Se alterar CSS/JS: `npm install` e `npm run build`.
+Blade + Tailwind CSS 4 + Alpine.js, compilados com Vite (`public/build`). Se alterar CSS/JS: `docker compose run --rm node`.
 
 - Player em modal: `resources/views/partials/player-modal.blade.php` (store Alpine `player` em `resources/js/app.js`).
 - Upload em partes: `resources/js/video-uploader.js` + `app/Support/ChunkedUpload.php`.
@@ -73,7 +97,7 @@ Blade + Tailwind CSS 4 + Alpine.js, compilados com Vite (`public/build`). Se alt
 ## Testes
 
 ```bash
-/Applications/XAMPP/xamppfiles/bin/php artisan test
+docker compose exec app php artisan test
 ```
 
 Usam SQLite em memória e disco falso; não tocam no banco `linkvideo` nem nos vídeos.
