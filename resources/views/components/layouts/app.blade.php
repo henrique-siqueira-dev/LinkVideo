@@ -103,5 +103,6 @@
     @include('partials.player-modal')
     @if ($user->isMaster())
         @include('partials.finance-unlock')
+        @include('partials.video-problem')
     @endif
 </x-layouts.base>

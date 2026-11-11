@@ -1,5 +1,6 @@
 import axios from 'axios';
-import { formatBytes, readVideoInfo, uploadErrorMessage, uploadInChunks } from './chunk-upload';
+import { describeUploadError, formatBytes, readVideoInfo, uploadErrorMessage, uploadInChunks } from './chunk-upload';
+import { acceptList, precheckProblem, uploadProblem, warningProblem } from './video-problem';
 
 let nextKey = 1;
 
@@ -18,6 +19,8 @@ function emptyFilm() {
         video_width: '',
         video_height: '',
         token: '', // upload do vídeo já concluído (não precisa subir de novo se só faltar corrigir campos)
+        checking: false, // conferindo o vídeo no navegador
+        accepted: false, // já confirmou que quer usar um vídeo que pode não tocar em todo lugar
         status: 'pending', // pending | uploading | saving | done | error
         progress: 0,
         error: '',
@@ -31,8 +34,12 @@ function emptyFilm() {
  * Fila de cadastro (Alpine: x-data="uploadQueue({...})"): vários filmes no mesmo formulário,
  * enviados um de cada vez ao clicar em "Carregar todos os filmes".
  * Cada filme: vídeo em partes (/uploads/chunk) e depois os dados + capa (POST /videos, JSON).
+ * Vídeo com defeito, envio que caiu ou formato que pode não tocar: o modal de problema
+ * pergunta o que fazer e a fila espera a resposta antes de seguir para o próximo filme.
  */
 export function uploadQueue(config) {
+    const accept = acceptList(config.extensions);
+
     return {
         films: [emptyFilm()],
         running: false,
@@ -103,26 +110,45 @@ export function uploadQueue(config) {
         async pickVideo(film, event) {
             const file = event.target.files[0];
             event.target.value = '';
-            if (!file) return;
+            if (file) await this.setVideo(film, file);
+        },
 
+        /** Confere o arquivo no navegador e guarda no filme. Devolve false se o filme ficou sem vídeo. */
+        async setVideo(film, file) {
             const extension = file.name.split('.').pop().toLowerCase();
             if (!config.extensions.includes(extension)) {
                 film.errors = { ...film.errors, video: `Formato não suportado. Use: ${config.extensions.join(', ').toUpperCase()}.` };
-                return;
+                return false;
             }
             if (file.size > config.maxBytes) {
                 film.errors = { ...film.errors, video: `O vídeo excede o limite de ${config.maxLabel}.` };
-                return;
+                return false;
             }
 
-            film.videoFile = file;
-            film.token = '';
-            film.progress = 0;
+            Object.assign(film, { videoFile: file, token: '', progress: 0, accepted: false, checking: true });
             film.errors = { ...film.errors, video: null };
             const info = await readVideoInfo(file);
+            if (film.videoFile !== file) return false; // trocou de arquivo enquanto conferia
+            film.checking = false;
             film.duration = info.duration ?? '';
             film.video_width = info.width ?? '';
             film.video_height = info.height ?? '';
+
+            if (info.problem) {
+                const answer = await this.$store.videoProblem.ask(precheckProblem(file, info.problem, { accept, context: this.filmLabel(film) }));
+                if (answer.action === 'file') return this.setVideo(film, answer.file);
+                if (answer.action !== 'accept') {
+                    film.videoFile = null;
+                    film.errors = { ...film.errors, video: 'Escolha outro arquivo de vídeo.' };
+                    return false;
+                }
+                film.accepted = true;
+            }
+            return true;
+        },
+
+        filmLabel(film) {
+            return film.title.trim() || `Filme ${this.films.indexOf(film) + 1}`;
         },
 
         /** Confere os campos obrigatórios antes de começar (sem gastar upload à toa). */
@@ -133,6 +159,7 @@ export function uploadQueue(config) {
             if (!film.age_rating) errors.age_rating = 'Escolha a classificação.';
             if (!film.coverFile) errors.cover = 'Escolha a capa.';
             if (!film.videoFile && !film.token) errors.video = 'Escolha o arquivo de vídeo.';
+            if (film.checking) errors.video = 'Aguarde: conferindo o vídeo…';
             film.errors = errors;
             return !Object.keys(errors).length;
         },
@@ -160,13 +187,9 @@ export function uploadQueue(config) {
         async uploadOne(film) {
             film.error = '';
             film.errors = {};
+            if (!film.token && !(await this.sendVideo(film))) return;
 
             try {
-                if (!film.token) {
-                    film.status = 'uploading';
-                    film.token = await uploadInChunks(film.videoFile, config, (pct) => (film.progress = pct));
-                }
-
                 film.status = 'saving';
                 film.progress = 100;
                 const form = new FormData();
@@ -190,6 +213,66 @@ export function uploadQueue(config) {
                     film.error = uploadErrorMessage(error);
                 }
             }
+        },
+
+        /**
+         * Envia o vídeo do filme. Se der problema, pergunta no modal e repete, troca o arquivo
+         * ou deixa o filme marcado para corrigir. Devolve true quando o vídeo subiu.
+         */
+        async sendVideo(film) {
+            let resume = null;
+
+            for (;;) {
+                const file = film.videoFile;
+                const options = { accept, context: this.filmLabel(film), skipLabel: 'Pular este filme' };
+                film.status = 'uploading';
+
+                try {
+                    const result = await uploadInChunks(file, config, (pct) => (film.progress = pct), undefined, resume);
+
+                    if (result.warnings?.length && !film.accepted) {
+                        const answer = await this.$store.videoProblem.ask(warningProblem(file, result, options));
+                        if (answer.action === 'file' && (await this.setVideo(film, answer.file))) {
+                            resume = null;
+                            continue;
+                        }
+                        if (answer.action !== 'accept') {
+                            film.videoFile = null;
+                            return this.failVideo(film, `${result.warnings[0]} Escolha outro arquivo e clique em carregar de novo.`);
+                        }
+                        film.accepted = true;
+                    }
+
+                    // O servidor leu do arquivo o que o navegador não conseguiu (ex.: HEVC no Chrome).
+                    film.duration = film.duration || (result.info?.duration ?? '');
+                    film.video_width = film.video_width || (result.info?.width ?? '');
+                    film.video_height = film.video_height || (result.info?.height ?? '');
+                    film.token = result.token;
+                    return true;
+                } catch (error) {
+                    const problem = describeUploadError(error);
+                    const answer = await this.$store.videoProblem.ask(uploadProblem(file, problem, options));
+
+                    if (answer.action === 'retry') {
+                        resume = problem.resumable ? error.resume : null;
+                        continue;
+                    }
+                    if (answer.action === 'file' && (await this.setVideo(film, answer.file))) {
+                        resume = null;
+                        continue;
+                    }
+                    if (problem.kind === 'file') film.videoFile = null; // este arquivo não serve: precisa escolher outro
+                    return this.failVideo(film, problem.message);
+                }
+            }
+        },
+
+        failVideo(film, message) {
+            film.status = 'error';
+            film.progress = 0;
+            film.error = 'O vídeo deste filme não subiu. Corrija e clique em carregar de novo.';
+            film.errors = { ...film.errors, video: message };
+            return false;
         },
 
         async copy(text, target) {

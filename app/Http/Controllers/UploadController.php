@@ -17,6 +17,8 @@ class UploadController extends Controller
             'filename' => ['required', 'string', 'max:255'],
             'filesize' => ['required', 'integer', 'min:1'],
             'chunk' => ['required', 'file', 'max:'.(intdiv(ChunkedUpload::chunkSize(), 1024) + 1)],
+            // SHA-256 da parte calculado pelo navegador (só existe em HTTPS/localhost).
+            'checksum' => ['nullable', 'string', 'regex:/^[0-9a-f]{64}$/i'],
         ]);
 
         $status = $uploads->receive(
@@ -27,6 +29,7 @@ class UploadController extends Controller
             filesize: (int) $data['filesize'],
             chunk: $request->file('chunk'),
             userId: $request->user()->id,
+            checksum: $data['checksum'] ?? null,
         );
 
         return response()->json($status);

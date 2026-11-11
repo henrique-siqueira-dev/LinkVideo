@@ -27,16 +27,9 @@ return [
         // É reduzido automaticamente se o upload_max_filesize do servidor for menor.
         'chunk_mb' => (int) env('VIDEO_CHUNK_MB', 8),
 
-        'video_extensions' => ['mp4', 'm4v', 'webm', 'mov', 'ogv'],
-
-        'video_mimes' => [
-            'video/mp4',
-            'video/x-m4v',
-            'video/webm',
-            'video/quicktime',
-            'video/ogg',
-            'application/octet-stream',
-        ],
+        // O conteúdo de cada vídeo é conferido no servidor (App\Support\VideoInspector).
+        // OGV (Theora) saiu da lista: não toca no Chrome nem no iPhone.
+        'video_extensions' => ['mp4', 'm4v', 'webm', 'mov'],
     ],
 
 ];

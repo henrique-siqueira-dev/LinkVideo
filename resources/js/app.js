@@ -5,6 +5,7 @@ import { copyButton } from './copy';
 import './money';
 import { barChart } from './charts';
 import { uploadQueue } from './upload-queue';
+import { videoProblemStore } from './video-problem';
 
 /**
  * Modal do player: qualquer botão "Assistir" chama $store.player.open(video).
@@ -25,6 +26,9 @@ Alpine.store('player', {
 
 // Janela do olhinho (senha para mostrar os valores em dinheiro).
 Alpine.store('finance', { open: false });
+
+// Modal de problema no envio do vídeo (arquivo com defeito, envio que caiu, formato que pode não tocar).
+Alpine.store('videoProblem', videoProblemStore);
 
 Alpine.data('coverPreview', (initialUrl = null) => ({
     url: initialUrl,

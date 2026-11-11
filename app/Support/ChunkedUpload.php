@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -12,6 +13,11 @@ use Illuminate\Validation\ValidationException;
  * Upload de vídeos em partes: o navegador envia o arquivo em pedaços pequenos,
  * que são concatenados em storage/app/private/uploads-tmp. Assim o tamanho do
  * vídeo não fica limitado pelo upload_max_filesize / post_max_size do servidor.
+ *
+ * Cada parte é conferida (tamanho e, quando o navegador manda, SHA-256) antes de
+ * entrar no arquivo, e o vídeo montado passa pelo VideoInspector antes de ser aceito.
+ * Respostas: 409 = parte com defeito, o navegador reenvia sozinho; 422 em "chunk" =
+ * o envio se perdeu (enviar de novo); 422 em "video_file" = o arquivo não serve.
  */
 class ChunkedUpload
 {
@@ -47,9 +53,30 @@ class ChunkedUpload
     /**
      * Recebe uma parte. Retorna o estado do upload após anexá-la.
      *
-     * @return array{done: bool, received: int, token?: string}
+     * @return array{done: bool, received: int, token?: string, warnings?: list<string>, convert?: bool, info?: array}
      */
-    public function receive(string $uploadId, int $index, int $total, string $filename, int $filesize, UploadedFile $chunk, int $userId): array
+    public function receive(string $uploadId, int $index, int $total, string $filename, int $filesize, UploadedFile $chunk, int $userId, ?string $checksum = null): array
+    {
+        // Uma parte por vez em cada envio: se o navegador reenviar uma parte que o servidor
+        // ainda está gravando (resposta perdida na rede), a repetição espera e é ignorada,
+        // em vez de ser gravada duas vezes no meio do vídeo.
+        $this->disk->makeDirectory(self::TMP_DIR);
+        $lock = fopen($this->disk->path($this->lockFile($uploadId)), 'c');
+        flock($lock, LOCK_EX);
+
+        try {
+            return $this->receiveLocked($uploadId, $index, $total, $filename, $filesize, $chunk, $userId, $checksum);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+            // Envio recusado ou descartado: não fica trava para trás.
+            if (! $this->disk->exists($this->metaFile($uploadId))) {
+                $this->disk->delete($this->lockFile($uploadId));
+            }
+        }
+    }
+
+    private function receiveLocked(string $uploadId, int $index, int $total, string $filename, int $filesize, UploadedFile $chunk, int $userId, ?string $checksum): array
     {
         $meta = $this->meta($uploadId);
 
@@ -69,6 +96,15 @@ class ChunkedUpload
 
         if ($index !== $meta['received']) {
             throw ValidationException::withMessages(['chunk' => 'Parte fora de ordem. Reinicie o envio.']);
+        }
+
+        $chunkSize = $meta['chunk_size'] ?? self::chunkSize();
+        $expected = $index < $total - 1 ? $chunkSize : $meta['size'] - $chunkSize * ($total - 1);
+        if ($chunk->getSize() !== $expected) {
+            $this->rejectChunk($index, $total, 'chegou com tamanho errado');
+        }
+        if ($checksum !== null && ! hash_equals(strtolower($checksum), (string) hash_file('sha256', $chunk->getRealPath()))) {
+            $this->rejectChunk($index, $total, 'chegou diferente do que saiu do seu computador');
         }
 
         $partPath = $this->disk->path($this->partFile($uploadId));
@@ -98,7 +134,7 @@ class ChunkedUpload
     /**
      * Move um upload concluído para a pasta definitiva de vídeos.
      *
-     * @return array{path: string, mime: string, size: int, original_name: string}
+     * @return array{path: string, mime: string, size: int, original_name: string, duration: ?int, width: ?int, height: ?int}
      */
     public function claim(string $uploadId, int $userId): array
     {
@@ -111,13 +147,17 @@ class ChunkedUpload
         $path = 'videos/'.Str::uuid().'.'.$meta['extension'];
         $this->disk->makeDirectory('videos');
         $this->disk->move($this->partFile($uploadId), $path);
-        $this->disk->delete($this->metaFile($uploadId));
+        $this->disk->delete([$this->metaFile($uploadId), $this->lockFile($uploadId)]);
 
         return [
             'path' => $path,
             'mime' => $meta['mime'],
             'size' => $meta['size'],
             'original_name' => $meta['name'],
+            // Lidos do arquivo no servidor: completam o que o navegador não conseguiu ler.
+            'duration' => $meta['info']['duration'] ?? null,
+            'width' => $meta['info']['width'] ?? null,
+            'height' => $meta['info']['height'] ?? null,
         ];
     }
 
@@ -126,7 +166,7 @@ class ChunkedUpload
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
         if (! in_array($extension, config('linkvideo.uploads.video_extensions'), true)) {
-            throw ValidationException::withMessages(['chunk' => 'Formato não suportado. Envie MP4, M4V, WEBM, MOV ou OGV.']);
+            throw ValidationException::withMessages(['chunk' => 'Formato não suportado. Envie MP4, M4V, WEBM ou MOV.']);
         }
 
         if ($filesize > self::maxBytes()) {
@@ -137,7 +177,6 @@ class ChunkedUpload
             throw ValidationException::withMessages(['chunk' => 'Quantidade de partes inválida. Recarregue a página.']);
         }
 
-        $this->disk->makeDirectory(self::TMP_DIR);
         $this->disk->put($this->partFile($uploadId), '');
 
         $meta = [
@@ -146,6 +185,7 @@ class ChunkedUpload
             'extension' => $extension,
             'size' => $filesize,
             'total' => $total,
+            'chunk_size' => self::chunkSize(),
             'received' => 0,
             'complete' => false,
             'mime' => null,
@@ -162,31 +202,49 @@ class ChunkedUpload
             throw ValidationException::withMessages(['chunk' => 'O arquivo chegou incompleto. Tente enviar novamente.']);
         }
 
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($partPath) ?: 'application/octet-stream';
+        $report = VideoInspector::inspect($partPath);
 
-        if (! in_array($mime, config('linkvideo.uploads.video_mimes'), true)) {
+        if (! $report->ok()) {
             $this->discard($uploadId);
-            throw ValidationException::withMessages(['chunk' => 'O arquivo enviado não parece ser um vídeo válido.']);
-        }
-
-        // Navegadores tocam .mov (H.264) e arquivos sem mime detectado melhor como mp4.
-        if (in_array($mime, ['video/quicktime', 'application/octet-stream'], true)) {
-            $mime = $meta['extension'] === 'webm' ? 'video/webm' : 'video/mp4';
+            throw new HttpResponseException(response()->json([
+                'message' => $report->error,
+                'errors' => ['video_file' => [$report->error]],
+                'convert' => $report->convert,
+            ], 422));
         }
 
         $meta['complete'] = true;
-        $meta['mime'] = $mime;
+        $meta['mime'] = $report->mime();
+        $meta['warnings'] = $report->warnings;
+        $meta['convert'] = $report->convert;
+        $meta['info'] = $report->info();
 
         return $meta;
     }
 
+    /** Parte com defeito: o navegador reenvia a mesma parte sozinho (409). */
+    private function rejectChunk(int $index, int $total, string $reason): never
+    {
+        throw new HttpResponseException(response()->json([
+            'message' => 'A parte '.($index + 1)." de {$total} {$reason}.",
+            'retry' => true,
+        ], 409));
+    }
+
     private function status(string $uploadId, array $meta): array
     {
-        return array_filter([
-            'done' => $meta['complete'],
+        if (! $meta['complete']) {
+            return ['done' => false, 'received' => $meta['received']];
+        }
+
+        return [
+            'done' => true,
             'received' => $meta['received'],
-            'token' => $meta['complete'] ? $uploadId : null,
-        ], fn ($value) => $value !== null);
+            'token' => $uploadId,
+            'warnings' => $meta['warnings'] ?? [],
+            'convert' => $meta['convert'] ?? false,
+            'info' => $meta['info'] ?? [],
+        ];
     }
 
     private function meta(string $uploadId): ?array
@@ -203,7 +261,7 @@ class ChunkedUpload
 
     private function discard(string $uploadId): void
     {
-        $this->disk->delete([$this->partFile($uploadId), $this->metaFile($uploadId)]);
+        $this->disk->delete([$this->partFile($uploadId), $this->metaFile($uploadId), $this->lockFile($uploadId)]);
     }
 
     /** Remove envios abandonados há mais de 24h. */
@@ -224,5 +282,10 @@ class ChunkedUpload
     private function metaFile(string $uploadId): string
     {
         return self::TMP_DIR.'/'.$uploadId.'.json';
+    }
+
+    private function lockFile(string $uploadId): string
+    {
+        return self::TMP_DIR.'/'.$uploadId.'.lock';
     }
 }

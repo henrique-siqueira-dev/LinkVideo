@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Link fixo de cada filme (…/filme/{slug}): abre o player direto, sem login.
  * Qualquer pessoa com o link assiste (é o link usado na resposta automática do WhatsApp).
  * O que se protege é o arquivo: sem botão de baixar, sem clique direito, e o endereço
- * do vídeo é assinado, preso ao IP de quem abriu a página e recusado se aberto numa aba.
+ * do vídeo é assinado, expira e é recusado se aberto numa aba (ver ProtectedMedia).
  */
 class FilmController extends Controller
 {
@@ -29,8 +29,8 @@ class FilmController extends Controller
 
         $response = response()->view('film.watch', [
             'video' => $video,
-            'streamUrl' => ProtectedMedia::signedUrl('film.stream', ['slug' => $video->slug], $request),
-            'coverUrl' => ProtectedMedia::signedUrl('film.cover', ['slug' => $video->slug], $request),
+            'streamUrl' => ProtectedMedia::signedUrl('film.stream', ['slug' => $video->slug]),
+            'coverUrl' => ProtectedMedia::signedUrl('film.cover', ['slug' => $video->slug]),
             'footer' => config('app.name'),
         ]);
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');

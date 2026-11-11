@@ -92,15 +92,26 @@ class FilmLinkTest extends TestCase
         $video = $this->makeVideo();
         $path = $this->streamPathFromPage($video->slug);
 
-        // No player (mesmo IP): toca e permite avançar/voltar.
+        // No player: toca e permite avançar/voltar.
         $this->call('GET', $path, [], [], [], ['HTTP_RANGE' => 'bytes=0-9', 'HTTP_SEC_FETCH_DEST' => 'video'])
             ->assertStatus(206)->assertHeader('Content-Disposition', 'inline');
 
         // Endereço do vídeo aberto direto numa aba (para salvar): recusado.
         $this->call('GET', $path, [], [], [], ['HTTP_SEC_FETCH_DEST' => 'document'])->assertForbidden();
 
-        // Endereço copiado e aberto em outro IP: recusado.
-        $this->call('GET', $path, [], [], [], ['REMOTE_ADDR' => '203.0.113.9'])->assertForbidden();
+        // iPhone: o vídeo é buscado pelo AppleCoreMedia, sem Sec-Fetch-Dest e muitas vezes com outro IP
+        // (Retransmissão Privada, Wi-Fi → 4G, IPv4/IPv6). Precisa tocar mesmo assim.
+        $this->call('GET', $path, [], [], [], [
+            'REMOTE_ADDR' => '203.0.113.9',
+            'HTTP_RANGE' => 'bytes=0-1',
+            'HTTP_USER_AGENT' => 'AppleCoreMedia/1.0.0.21A329 (iPhone; U; CPU OS 17_0 like Mac OS X; pt_br)',
+        ])->assertStatus(206);
+
+        // Assinatura adulterada ou vencida (mais de 12h): recusado.
+        $this->call('GET', $path.'0', [], [], [], ['HTTP_SEC_FETCH_DEST' => 'video'])->assertForbidden();
+        $this->travel(13)->hours();
+        $this->call('GET', $path, [], [], [], ['HTTP_SEC_FETCH_DEST' => 'video'])->assertForbidden();
+        $this->travelBack();
 
         // Sem assinatura: recusado.
         $this->get("/filme/{$video->slug}/video")->assertForbidden();

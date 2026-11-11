@@ -54,7 +54,8 @@ class VideoController extends Controller
         $upload = $uploads->claim($request->validated('video_token'), $request->user()->id);
 
         $video = Video::create([
-            ...$request->safe()->only(['title', 'description', 'genre', 'age_rating', 'duration', 'video_width', 'video_height']),
+            ...$request->safe()->only(['title', 'description', 'genre', 'age_rating']),
+            ...$this->videoInfo($request, $upload),
             'price_cents' => Money::parse($request->validated('price')),
             'user_id' => $request->user()->id,
             'cover_path' => $request->file('cover')->store('covers', 'local'),
@@ -101,9 +102,7 @@ class VideoController extends Controller
                 'video_mime' => $upload['mime'],
                 'video_size' => $upload['size'],
                 'video_original_name' => $upload['original_name'],
-                'duration' => $request->validated('duration'),
-                'video_width' => $request->validated('video_width'),
-                'video_height' => $request->validated('video_height'),
+                ...$this->videoInfo($request, $upload),
             ];
         }
 
@@ -133,6 +132,16 @@ class VideoController extends Controller
         ActivityLog::record('video.deleted', "Excluiu o vídeo “{$video->title}” (o link fixo dele parou de funcionar)", $video);
 
         return redirect()->route('videos.index')->with('success', "Vídeo “{$video->title}” excluído.");
+    }
+
+    /** Duração e tamanho da tela: o que o navegador leu ou, se ele não conseguiu, o que o servidor leu do arquivo. */
+    private function videoInfo(VideoRequest $request, array $upload): array
+    {
+        return [
+            'duration' => $request->validated('duration') ?? $upload['duration'],
+            'video_width' => $request->validated('video_width') ?? $upload['width'],
+            'video_height' => $request->validated('video_height') ?? $upload['height'],
+        ];
     }
 
     private function formData(Video $video): array

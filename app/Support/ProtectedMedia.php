@@ -9,9 +9,14 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Entrega de vídeo e capa nas telas públicas (link do cliente e link fixo do filme):
- * - o endereço do arquivo é assinado, expira e fica preso ao IP de quem abriu a página;
+ * - o endereço do arquivo é assinado e expira (12h);
  * - abrir o endereço direto numa aba (para baixar) é recusado;
  * - o arquivo sai "inline", nunca como download.
+ *
+ * O endereço não fica preso ao IP de quem abriu a página: no iPhone o vídeo é buscado
+ * por outro programa (AppleCoreMedia), muitas vezes por outra rota (Retransmissão Privada
+ * do iCloud, troca de Wi-Fi para 4G, IPv4 e IPv6 no mesmo aparelho). Com a trava, o IP do
+ * pedido do vídeo saía diferente do IP da página e o filme não abria (403).
  */
 class ProtectedMedia
 {
@@ -20,13 +25,13 @@ class ProtectedMedia
     /** Destinos aceitos no cabeçalho Sec-Fetch-Dest (player, imagem, fetch). "document" = aba. */
     private const ALLOWED_DEST = ['video', 'audio', 'image', 'empty'];
 
-    public static function signedUrl(string $route, array $parameters, Request $request): string
+    public static function signedUrl(string $route, array $parameters): string
     {
         $relative = URL::temporarySignedRoute(
             $route,
             // Validade fechada na hora cheia: o endereço não muda a cada abertura e a capa fica em cache.
             now()->addHours(self::HOURS)->startOfHour(),
-            $parameters + ['k' => static::ipKey($request)],
+            $parameters,
             absolute: false,
         );
 
@@ -36,8 +41,7 @@ class ProtectedMedia
 
     public static function hasValidSignature(Request $request): bool
     {
-        return $request->hasValidRelativeSignature()
-            && hash_equals(static::ipKey($request), (string) $request->query('k'));
+        return $request->hasValidRelativeSignature();
     }
 
     public static function blockDirectOpen(Request $request): void
@@ -52,10 +56,5 @@ class ProtectedMedia
         abort_unless($relativePath && $disk->exists($relativePath), 404);
 
         return response()->file($disk->path($relativePath), $headers + ['X-Robots-Tag' => 'noindex']);
-    }
-
-    private static function ipKey(Request $request): string
-    {
-        return substr(hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')), 0, 16);
     }
 }

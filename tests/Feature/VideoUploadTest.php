@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\FakeVideo;
 use Tests\TestCase;
 
 class VideoUploadTest extends TestCase
@@ -25,31 +26,35 @@ class VideoUploadTest extends TestCase
         $this->master = User::factory()->master()->create();
     }
 
-    /** Bytes com cabeçalho MP4 válido para o finfo, com o tamanho pedido. */
+    /** MP4 (H.264) com estrutura válida e o tamanho pedido. */
     private function fakeMp4(int $size): string
     {
-        $header = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom";
+        return FakeVideo::mp4($size);
+    }
 
-        return $header.str_repeat("\x00", $size - strlen($header));
+    /** Envia uma parte como o navegador faz (com o SHA-256 da parte, salvo se $checksum for false). */
+    private function sendChunk(string $uploadId, int $index, int $total, string $content, string $chunk, string $filename = 'filme.mp4', string|false|null $checksum = null)
+    {
+        return $this->actingAs($this->master)->post('/uploads/chunk', array_filter([
+            'upload_id' => $uploadId,
+            'index' => $index,
+            'total' => $total,
+            'filename' => $filename,
+            'filesize' => strlen($content),
+            'checksum' => $checksum === false ? null : ($checksum ?? hash('sha256', $chunk)),
+            'chunk' => UploadedFile::fake()->createWithContent('blob', $chunk),
+        ], fn ($value) => $value !== null));
     }
 
     /** Envia o conteúdo em partes como o navegador faz e devolve o token. */
     private function uploadInChunks(string $content, string $filename = 'filme.mp4'): string
     {
-        $chunkSize = ChunkedUpload::chunkSize();
-        $chunks = str_split($content, $chunkSize);
+        $chunks = str_split($content, ChunkedUpload::chunkSize());
         $uploadId = (string) Str::uuid();
         $response = null;
 
         foreach ($chunks as $index => $chunk) {
-            $response = $this->actingAs($this->master)->post('/uploads/chunk', [
-                'upload_id' => $uploadId,
-                'index' => $index,
-                'total' => count($chunks),
-                'filename' => $filename,
-                'filesize' => strlen($content),
-                'chunk' => UploadedFile::fake()->createWithContent('blob', $chunk),
-            ])->assertOk();
+            $response = $this->sendChunk($uploadId, $index, count($chunks), $content, $chunk, $filename)->assertOk();
         }
 
         $response->assertJson(['done' => true, 'token' => $uploadId]);
@@ -137,12 +142,75 @@ class VideoUploadTest extends TestCase
 
         // Extensão de vídeo, mas conteúdo que não é vídeo.
         $fake = '<?php echo "hacked"; ?>';
-        $this->actingAs($this->master)->post('/uploads/chunk', [
-            'upload_id' => (string) Str::uuid(), 'index' => 0, 'total' => 1,
-            'filename' => 'falso.mp4', 'filesize' => strlen($fake),
-            'chunk' => UploadedFile::fake()->createWithContent('blob', $fake),
-        ])->assertSessionHasErrors(['chunk' => 'O arquivo enviado não parece ser um vídeo válido.']);
+        $this->sendChunk((string) Str::uuid(), 0, 1, $fake, $fake, 'falso.mp4')
+            ->assertStatus(422)
+            ->assertJsonPath('errors.video_file.0', 'O arquivo não é um vídeo válido: o conteúdo dele não é de um MP4, MOV ou WEBM, mesmo com essa extensão.');
         $this->assertEmpty(Storage::disk('local')->files('uploads-tmp'));
+    }
+
+    public function test_incomplete_or_unplayable_video_is_refused_with_the_reason(): void
+    {
+        // Arquivo cortado no computador de quem envia (cópia ou download interrompido).
+        $cut = substr(FakeVideo::mp4(6000), 0, 5000);
+        $this->sendChunk((string) Str::uuid(), 0, 1, $cut, $cut)
+            ->assertStatus(422)
+            ->assertJsonPath('convert', false)
+            ->assertJsonPath('errors.video_file.0', fn ($message) => str_contains($message, 'O arquivo está incompleto'));
+
+        $prores = FakeVideo::mp4(4000, codec: 'apcn');
+        $this->sendChunk((string) Str::uuid(), 0, 1, $prores, $prores, 'filme.mov')
+            ->assertStatus(422)
+            ->assertJsonPath('convert', true)
+            ->assertJsonPath('errors.video_file.0', fn ($message) => str_contains($message, 'Apple ProRes'));
+
+        $this->assertEmpty(Storage::disk('local')->files('uploads-tmp'));
+        $this->assertEmpty(Storage::disk('local')->files('videos'));
+    }
+
+    public function test_hevc_is_accepted_with_a_warning_and_server_fills_missing_info(): void
+    {
+        $hevc = FakeVideo::mp4(4000, codec: 'hvc1', profile: 1, width: 1920, height: 1080, portrait: true);
+        $uploadId = (string) Str::uuid();
+
+        $this->sendChunk($uploadId, 0, 1, $hevc, $hevc, 'iphone.mov')
+            ->assertOk()
+            ->assertJsonPath('done', true)
+            ->assertJsonPath('convert', true)
+            ->assertJsonPath('info.video_codec', 'HEVC (H.265)')
+            ->assertJsonPath('warnings.0', fn ($warning) => str_contains($warning, 'HEVC'));
+
+        // O navegador (ex.: Chrome sem HEVC) não leu duração nem tamanho: o servidor completa.
+        $this->actingAs($this->master)->post('/videos', [
+            'title' => 'Do iPhone', 'genre' => 'drama', 'age_rating' => 'L',
+            'cover' => UploadedFile::fake()->image('capa.png'), 'video_token' => $uploadId,
+            'duration' => '', 'video_width' => '', 'video_height' => '',
+        ])->assertRedirect('/videos');
+
+        $video = Video::sole();
+        $this->assertSame([5400, 1080, 1920], [$video->duration, $video->video_width, $video->video_height]);
+        $this->assertSame('video/mp4', $video->video_mime);
+    }
+
+    public function test_damaged_chunk_is_refused_so_the_browser_resends_it(): void
+    {
+        $content = $this->fakeMp4(ChunkedUpload::chunkSize() + 3000); // 2 partes
+        [$first, $second] = str_split($content, ChunkedUpload::chunkSize());
+        $uploadId = (string) Str::uuid();
+
+        // Chegou diferente do que saiu (SHA-256 não confere): 409, nada é gravado.
+        $this->sendChunk($uploadId, 0, 2, $content, $first, checksum: hash('sha256', 'outra coisa'))
+            ->assertStatus(409)->assertJsonPath('retry', true);
+        // Chegou cortada.
+        $this->sendChunk($uploadId, 0, 2, $content, substr($first, 0, -10))
+            ->assertStatus(409)->assertJsonPath('message', 'A parte 1 de 2 chegou com tamanho errado.');
+
+        // Reenvio da mesma parte (resposta perdida na rede) não grava duas vezes.
+        $this->sendChunk($uploadId, 0, 2, $content, $first)->assertOk()->assertJson(['done' => false, 'received' => 1]);
+        $this->sendChunk($uploadId, 0, 2, $content, $first)->assertOk()->assertJson(['done' => false, 'received' => 1]);
+        // Sem checksum (navegador sem HTTPS) também é aceito.
+        $this->sendChunk($uploadId, 1, 2, $content, $second, checksum: false)->assertOk()->assertJson(['done' => true]);
+
+        $this->assertSame($content, Storage::disk('local')->get("uploads-tmp/{$uploadId}.part"));
     }
 
     public function test_cannot_claim_upload_of_another_user(): void

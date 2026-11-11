@@ -141,7 +141,7 @@
                                     <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-ink-800 text-brand-400"><x-icon name="upload" class="size-4" /></span>
                                     <span class="min-w-0 text-xs">
                                         <span class="block truncate font-medium text-zinc-200" x-text="film.videoFile ? film.videoFile.name : 'Selecionar vídeo'"></span>
-                                        <span class="text-zinc-500" x-text="film.videoFile ? sizeLabel(film.videoFile.size) : 'MP4, MOV, WEBM…'"></span>
+                                        <span class="text-zinc-500" x-text="film.videoFile ? (film.checking ? 'Conferindo o vídeo…' : sizeLabel(film.videoFile.size)) : 'MP4, MOV, WEBM…'"></span>
                                     </span>
                                     <input type="file" accept="{{ collect($upload['extensions'])->map(fn ($e) => '.'.$e)->implode(',') }},video/*" class="sr-only" @change="pickVideo(film, $event)">
                                 </label>
