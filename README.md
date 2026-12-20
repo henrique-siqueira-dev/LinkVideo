@@ -56,7 +56,11 @@ No dia a dia:
 
 > Os scripts de `scripts/` (pacote de deploy e SQL de instalação) ainda usam o PHP e o MySQL do XAMPP.
 
-## Publicar online
+## Publicar no Coolify (VPS)
+
+Imagem de produção em `docker/prod/` e serviços em `compose.coolify.yaml` (Build Pack "Docker Compose"). O sistema fica na raiz do domínio, com HTTPS do Coolify, banco MariaDB e os vídeos num volume. Passo a passo em [docs/deploy-coolify.md](docs/deploy-coolify.md).
+
+## Publicar online (hospedagem com FTP)
 
 O sistema abre em `https://www.agenciajohncode.com.br/sistemas/linkvideo`. O projeto fica **fora** do `www`; só a parte pública fica acessível. Nesta hospedagem o nginx entrega direto qualquer arquivo que esteja dentro do `www`, então **nunca envie a pasta do projeto inteira para lá**.
 
