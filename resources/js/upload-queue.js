@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { describeUploadError, formatBytes, readVideoInfo, uploadErrorMessage, uploadInChunks } from './chunk-upload';
+import { describeUploadError, discardUpload, formatBytes, readVideoInfo, uploadErrorMessage, uploadVideo } from './chunk-upload';
 import { acceptList, precheckProblem, uploadProblem, warningProblem } from './video-problem';
 
 let nextKey = 1;
@@ -18,10 +18,10 @@ function emptyFilm() {
         duration: '',
         video_width: '',
         video_height: '',
-        token: '', // upload do vídeo já concluído (não precisa subir de novo se só faltar corrigir campos)
-        checking: false, // conferindo o vídeo no navegador
-        accepted: false, // já confirmou que quer usar um vídeo que pode não tocar em todo lugar
-        status: 'pending', // pending | uploading | saving | done | error
+        token: '',
+        checking: false,
+        accepted: false,
+        status: 'pending',
         progress: 0,
         error: '',
         errors: {},
@@ -30,13 +30,6 @@ function emptyFilm() {
     };
 }
 
-/**
- * Fila de cadastro (Alpine: x-data="uploadQueue({...})"): vários filmes no mesmo formulário,
- * enviados um de cada vez ao clicar em "Carregar todos os filmes".
- * Cada filme: vídeo em partes (/uploads/chunk) e depois os dados + capa (POST /videos, JSON).
- * Vídeo com defeito, envio que caiu ou formato que pode não tocar: o modal de problema
- * pergunta o que fazer e a fila espera a resposta antes de seguir para o próximo filme.
- */
 export function uploadQueue(config) {
     const accept = acceptList(config.extensions);
 
@@ -63,7 +56,6 @@ export function uploadQueue(config) {
             return this.films.filter((f) => f.status === 'done');
         },
 
-        /** Bytes de vídeo que ainda vão subir neste envio. */
         get totalBytes() {
             return this.pending.reduce((sum, f) => sum + (f.token ? 0 : f.videoFile?.size ?? 0), 0);
         },
@@ -113,7 +105,6 @@ export function uploadQueue(config) {
             if (file) await this.setVideo(film, file);
         },
 
-        /** Confere o arquivo no navegador e guarda no filme. Devolve false se o filme ficou sem vídeo. */
         async setVideo(film, file) {
             const extension = file.name.split('.').pop().toLowerCase();
             if (!config.extensions.includes(extension)) {
@@ -125,10 +116,11 @@ export function uploadQueue(config) {
                 return false;
             }
 
+            if (film.token) discardUpload(config, { token: film.token });
             Object.assign(film, { videoFile: file, token: '', progress: 0, accepted: false, checking: true });
             film.errors = { ...film.errors, video: null };
             const info = await readVideoInfo(file);
-            if (film.videoFile !== file) return false; // trocou de arquivo enquanto conferia
+            if (film.videoFile !== file) return false;
             film.checking = false;
             film.duration = info.duration ?? '';
             film.video_width = info.width ?? '';
@@ -151,7 +143,6 @@ export function uploadQueue(config) {
             return film.title.trim() || `Filme ${this.films.indexOf(film) + 1}`;
         },
 
-        /** Confere os campos obrigatórios antes de começar (sem gastar upload à toa). */
         validate(film) {
             const errors = {};
             if (!film.title.trim()) errors.title = 'Informe o título.';
@@ -208,17 +199,13 @@ export function uploadQueue(config) {
                     const errors = error.response.data.errors ?? {};
                     film.errors = Object.fromEntries(Object.entries(errors).map(([k, v]) => [k === 'video_token' ? 'video' : k, v[0]]));
                     film.error = 'Corrija os campos destacados e clique em carregar de novo.';
-                    if (errors.video_token) film.token = ''; // upload expirou: precisa subir o vídeo de novo
+                    if (errors.video_token) film.token = '';
                 } else {
                     film.error = uploadErrorMessage(error);
                 }
             }
         },
 
-        /**
-         * Envia o vídeo do filme. Se der problema, pergunta no modal e repete, troca o arquivo
-         * ou deixa o filme marcado para corrigir. Devolve true quando o vídeo subiu.
-         */
         async sendVideo(film) {
             let resume = null;
 
@@ -228,7 +215,7 @@ export function uploadQueue(config) {
                 film.status = 'uploading';
 
                 try {
-                    const result = await uploadInChunks(file, config, (pct) => (film.progress = pct), undefined, resume);
+                    const result = await uploadVideo(file, config, (pct) => (film.progress = pct), undefined, resume);
 
                     if (result.warnings?.length && !film.accepted) {
                         const answer = await this.$store.videoProblem.ask(warningProblem(file, result, options));
@@ -243,7 +230,6 @@ export function uploadQueue(config) {
                         film.accepted = true;
                     }
 
-                    // O servidor leu do arquivo o que o navegador não conseguiu (ex.: HEVC no Chrome).
                     film.duration = film.duration || (result.info?.duration ?? '');
                     film.video_width = film.video_width || (result.info?.width ?? '');
                     film.video_height = film.video_height || (result.info?.height ?? '');
@@ -253,15 +239,11 @@ export function uploadQueue(config) {
                     const problem = describeUploadError(error);
                     const answer = await this.$store.videoProblem.ask(uploadProblem(file, problem, options));
 
-                    if (answer.action === 'retry') {
-                        resume = problem.resumable ? error.resume : null;
-                        continue;
-                    }
-                    if (answer.action === 'file' && (await this.setVideo(film, answer.file))) {
-                        resume = null;
-                        continue;
-                    }
-                    if (problem.kind === 'file') film.videoFile = null; // este arquivo não serve: precisa escolher outro
+                    resume = answer.action === 'retry' && problem.resumable ? error.resume : null;
+                    if (!resume) discardUpload(config, error.resume);
+                    if (answer.action === 'retry') continue;
+                    if (answer.action === 'file' && (await this.setVideo(film, answer.file))) continue;
+                    if (problem.kind === 'file') film.videoFile = null;
                     return this.failVideo(film, problem.message);
                 }
             }
@@ -294,7 +276,6 @@ export function uploadQueue(config) {
             this.copy(text, this);
         },
 
-        // "copied" do botão Copiar todos
         get copied() {
             return this.copiedAll;
         },

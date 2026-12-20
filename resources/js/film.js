@@ -1,15 +1,11 @@
-/**
- * Tela do link fixo (film/watch.blade.php). Leve de propósito: sem Alpine, sem o JS do painel.
- *
- * Abre com a capa e o botão grande de assistir; o vídeo já vai sendo baixado por trás
- * (preload="auto"). O clique é o que libera o som e a tela cheia — os navegadores só
- * permitem os dois depois de um toque/clique da pessoa —, então um clique só:
- * toca com som, abre a tela cheia e, no celular, deita a tela se o vídeo for horizontal.
- */
-const stage = document.querySelector('[data-film]');
+import { recoverOnExpiry } from './media-recover';
 
-if (stage) {
-    const video = stage.querySelector('video');
+const stage = document.querySelector('[data-film]');
+const video = stage?.querySelector('video');
+
+if (video) {
+    recoverOnExpiry(video);
+
     const loading = stage.querySelector('[data-film-loading]');
     const start = stage.querySelector('[data-film-start]');
     const error = stage.querySelector('[data-film-error]');
@@ -29,10 +25,9 @@ if (stage) {
             if (request) {
                 Promise.resolve(request.call(video)).then(lockOrientation, () => {});
             } else {
-                video.webkitEnterFullscreen?.(); // iPhone
+                video.webkitEnterFullscreen?.();
             }
         } catch {
-            // Sem tela cheia neste aparelho: segue tocando na página.
         }
     }
 
@@ -66,7 +61,6 @@ if (stage) {
         try {
             if (!document.fullscreenElement) screen.orientation?.unlock?.();
         } catch {
-            // Aparelho sem controle de orientação.
         }
     });
 }

@@ -1,22 +1,17 @@
-# PRODUÇÃO no Coolify (Build Pack "Docker Compose", arquivo /compose.coolify.yaml).
-# O proxy do Coolify cuida do domínio e do HTTPS: aqui não há porta publicada.
-# Domínio: em Domains, serviço "app", com https e porta 80 (ex.: https://linkvideo.seudominio.com.br:80).
-# Variáveis: o Coolify lista em Environment Variables tudo que aparece como ${...} abaixo.
-# Passo a passo em docs/deploy-coolify.md.
-
 services:
   app:
     build:
       context: .
       dockerfile: docker/prod/Dockerfile
     restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 1.5
+    pids_limit: 512
     environment:
       APP_NAME: "${APP_NAME:-linkVideo}"
       APP_ENV: production
-      # Gere uma vez e guarde: trocar depois derruba as sessões e invalida os links de vídeo já abertos.
       APP_KEY: ${APP_KEY:?gere a APP_KEY (base64:...)}
       APP_DEBUG: "false"
-      # Endereço público, com https e sem barra no final (o mesmo domínio de Domains).
       APP_URL: ${APP_URL:?informe o endereço público com https}
       APP_LOCALE: pt_BR
       APP_FALLBACK_LOCALE: en
@@ -24,11 +19,8 @@ services:
       APP_MAINTENANCE_DRIVER: file
       BCRYPT_ROUNDS: "12"
 
-      # Senha inicial dos dois masters de config/linkvideo.php, criados na primeira subida.
-      # Trocar depois NÃO muda a senha de quem já existe: use a tela Minha conta.
       MASTER_PASSWORD: ${MASTER_PASSWORD:?defina a senha inicial dos masters}
 
-      # Logs em arquivo (volume) e na tela de logs do Coolify.
       LOG_CHANNEL: stack
       LOG_STACK: daily,stderr
       LOG_DAILY_DAYS: "30"
@@ -55,19 +47,19 @@ services:
       FILESYSTEM_DISK: local
       QUEUE_CONNECTION: database
       CACHE_STORE: database
-      # O sistema não envia e-mails.
       MAIL_MAILER: log
 
-      # Limites do envio de vídeo. Se o envio cair em internet lenta, baixe VIDEO_CHUNK_MB para 4.
       VIDEO_MAX_MB: ${VIDEO_MAX_MB:-4096}
       VIDEO_BATCH_MAX_MB: ${VIDEO_BATCH_MAX_MB:-4096}
       COVER_MAX_KB: ${COVER_MAX_KB:-5120}
       VIDEO_CHUNK_MB: ${VIDEO_CHUNK_MB:-8}
 
-      # Aplicar migrations e criar os masters a cada subida do app.
+      VIDEO_STORAGE: ${VIDEO_STORAGE:-noxem}
+      NOXEM_API_KEY: ${NOXEM_API_KEY:?informe a API Key da Noxem Cloud (sk_live_...)}
+      NOXEM_API_URL: ${NOXEM_API_URL:-https://api.noxem.cloud/api}
+
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
     volumes:
-      # Vídeos, capas, envios em andamento e logs. Os vídeos ocupam o disco da VPS.
       - storage:/var/www/html/storage
     depends_on:
       db:
@@ -77,13 +69,14 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      # Primeira subida aplica as migrations antes de responder.
       start_period: 90s
 
   db:
-    # O mesmo MariaDB do ambiente local (compose.yaml).
     image: mariadb:10.11
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
@@ -94,7 +87,6 @@ services:
       MARIADB_DATABASE: ${DB_DATABASE:-linkvideo}
       MARIADB_USER: ${DB_USERNAME:-linkvideo}
       MARIADB_PASSWORD: ${DB_PASSWORD:?defina uma senha longa para o banco}
-    # Sem porta publicada: o banco só é acessível pela rede interna do Docker.
     volumes:
       - dbdata:/var/lib/mysql
     healthcheck:

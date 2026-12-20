@@ -42,7 +42,7 @@ npm run build --silent >/dev/null
 echo "2/4 Copiando o projeto..."
 rsync -a ./ "$BUILD/sistema/" \
   --exclude='.git/' --exclude='.claude/' --exclude='node_modules/' --exclude='tests/' \
-  --exclude='deploy/' --exclude='docs/' --exclude='scripts/' --exclude='/sistema-*/' --exclude='/build/' --exclude='/index.php' --exclude='/.htaccess' --exclude='/favicon.ico' --exclude='/robots.txt' --exclude='database/sql/' --exclude='database/database.sqlite' \
+  --exclude='deploy/' --exclude='e2e/' --exclude='test-results/' --exclude='scripts/' --exclude='/sistema-*/' --exclude='/build/' --exclude='/index.php' --exclude='/.htaccess' --exclude='/favicon.ico' --exclude='/robots.txt' --exclude='database/sql/' --exclude='database/database.sqlite' \
   --exclude='.env' --exclude='.env.*' --exclude='.phpunit*' --exclude='phpunit.xml' \
   --exclude='public/hot' --exclude='public/storage' \
   --exclude='storage/logs/*.log' --exclude='storage/framework/sessions/*' --exclude='storage/framework/views/*' \

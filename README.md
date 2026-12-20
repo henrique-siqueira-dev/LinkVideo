@@ -18,47 +18,56 @@ Dashboard onde usuários **master** cadastram vídeos (título, capa, descriçã
 
 ## Como rodar (Docker no macOS)
 
-Mantenha o projeto em `~/Projetos/linkvideo`: o Docker Desktop não compartilha `/Applications` por padrão.
+```bash
+make build
+```
+
+Cria o `.env` (com `APP_KEY` e `MASTER_PASSWORD` aleatórias), sobe os containers, instala as dependências, cria as tabelas e os masters e compila o CSS/JS. Entre com um dos e-mails de `config/linkvideo.php` e a `MASTER_PASSWORD` gravada no `.env`.
 
 | Serviço | Endereço |
 |---|---|
-| Sistema | http://localhost:8010 (também abre no celular no mesmo Wi-Fi: `http://<IP do Mac>:8010`) |
+| Sistema | http://localhost:8047 (também abre no celular no mesmo Wi-Fi: `http://<IP do Mac>:8047`) |
 | phpMyAdmin | http://localhost:8082 (entra direto como root) |
-| Banco (MariaDB 10.11) | `127.0.0.1:3318`, banco `linkvideo`, usuário `linkvideo`, senha `linkvideo_local` |
+| Banco (MariaDB 10.11) | `127.0.0.1:3318`, banco `linkvideo` |
 
-Primeira vez:
-
-1. Crie o `.env` e preencha `MASTER_PASSWORD` (senha inicial dos dois masters):
-   ```bash
-   cp .env.example .env
-   ```
-2. Suba os containers (o primeiro build compila extensões do PHP e leva alguns minutos):
-   ```bash
-   docker compose up -d --build --wait
-   ```
-3. Instale as dependências, gere a chave, crie as tabelas e os masters, e compile o CSS/JS:
-   ```bash
-   docker compose exec app composer install
-   docker compose exec app php artisan key:generate
-   docker compose exec app php artisan migrate --seed
-   docker compose run --rm node
-   ```
-
-Entre com um dos e-mails de `config/linkvideo.php` e a senha do `MASTER_PASSWORD`.
-
-No dia a dia:
-
-- `docker compose up -d` liga e `docker compose down` desliga.
-- Comandos do Laravel: `docker compose exec app php artisan ...` (ex.: `migrate` depois de criar uma migration).
-- Alterou CSS/JS: `docker compose run --rm node` (ou `docker compose run --rm node npx vite build --watch` para recompilar a cada alteração).
-- Recriar o banco do zero: `docker compose exec app php artisan migrate:fresh --seed`.
-- `docker compose down -v` apaga também o banco e o `vendor` (volumes do Docker). Os vídeos ficam em `storage/app/private` e não são apagados.
+| Comando | O que faz |
+|---|---|
+| `make up` / `make upd` / `make down` | liga no terminal / liga em segundo plano / desliga |
+| `make test` | testes do PHP |
+| `npm run e2e` | testes no navegador, com uma Noxem simulada (antes, `npm ci`) |
+| `make db-seed` / `make db-reset` / `make db-check` | cria os masters / recria o banco / confere o banco |
+| `docker compose run --rm node` | recompila o CSS/JS |
 
 > Os scripts de `scripts/` (pacote de deploy e SQL de instalação) ainda usam o PHP e o MySQL do XAMPP.
 
+## Vídeos na Noxem Cloud
+
+Com `VIDEO_STORAGE=noxem` os vídeos novos vão do navegador direto para a Noxem Cloud e tocam pela CDN dela. Com `VIDEO_STORAGE=local` ficam no disco do servidor. Cada vídeo continua onde foi gravado, mesmo trocando a opção.
+
+| Variável | Valor |
+|---|---|
+| `VIDEO_STORAGE` | `noxem` ou `local` |
+| `NOXEM_API_KEY` | chave `sk_live_...` com `streaming.read`, `streaming.write` e `streaming.delete` |
+| `NOXEM_API_URL` | `https://api.noxem.cloud/api` |
+| `NOXEM_TIMEOUT` | segundos de espera por resposta da API (padrão 20) |
+
+- A chave fica só no servidor; o navegador recebe apenas endereços temporários.
+- Depois do envio a Noxem prepara o vídeo. Até ficar pronto, o link fixo mostra "Este filme está sendo preparado".
+- **Importar da Noxem** (em Gerenciar vídeos) cadastra os vídeos prontos que estão lá e faltam aqui. Fora de produção, excluir um vídeo importado não apaga o arquivo na Noxem.
+- No envio para a Noxem o servidor não vê o arquivo: a conferência é a do navegador, antes do envio, e a do preparo na Noxem.
+
+Para levar os vídeos que já estão no servidor:
+
+```bash
+php artisan linkvideo:noxem-migrar
+php artisan linkvideo:noxem-migrar --remover-locais
+```
+
+O primeiro comando envia; o segundo, rodado quando os vídeos já aparecem como "Noxem Cloud" na lista, apaga as cópias locais.
+
 ## Publicar no Coolify (VPS)
 
-Imagem de produção em `docker/prod/` e serviços em `compose.coolify.yaml` (Build Pack "Docker Compose"). O sistema fica na raiz do domínio, com HTTPS do Coolify, banco MariaDB e os vídeos num volume. Passo a passo em [docs/deploy-coolify.md](docs/deploy-coolify.md).
+Imagem de produção em `docker/prod/` e serviços em `compose.coolify.yaml` (Build Pack "Docker Compose"). O sistema fica na raiz do domínio, com HTTPS do Coolify, banco MariaDB e os vídeos num volume.
 
 ## Publicar online (hospedagem com FTP)
 
@@ -96,12 +105,13 @@ Blade + Tailwind CSS 4 + Alpine.js, compilados com Vite (`public/build`). Se alt
 
 - Player em modal: `resources/views/partials/player-modal.blade.php` (store Alpine `player` em `resources/js/app.js`).
 - Upload em partes: `resources/js/video-uploader.js` + `app/Support/ChunkedUpload.php`.
+- Upload para a Noxem: `resources/js/noxem-upload.js` + `app/Support/Noxem/`.
 - Streaming e capas com login: `app/Http/Controllers/MediaController.php`.
 
 ## Testes
 
 ```bash
-docker compose exec app php artisan test
+make test
 ```
 
 Usam SQLite em memória e disco falso; não tocam no banco `linkvideo` nem nos vídeos.

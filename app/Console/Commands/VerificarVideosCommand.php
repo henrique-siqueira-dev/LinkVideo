@@ -8,13 +8,6 @@ use App\Support\VideoInspector;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * Confere vídeos já guardados com o mesmo VideoInspector do envio: arquivo cortado,
- * sem índice, codec que não toca no navegador ou no iPhone etc.
- *
- * Sem argumentos: todos os vídeos cadastrados neste banco.
- * Com caminhos: os arquivos indicados (ex.: vídeos baixados do servidor por FTP).
- */
 class VerificarVideosCommand extends Command
 {
     protected $signature = 'linkvideo:verificar-videos {arquivos?* : Arquivos de vídeo para conferir (sem nada, confere os cadastrados)}';
@@ -25,7 +18,7 @@ class VerificarVideosCommand extends Command
     {
         $items = $this->argument('arquivos')
             ? collect($this->argument('arquivos'))->map(fn ($path) => [basename($path), $path])
-            : Video::orderBy('id')->get()->map(fn (Video $video) => [
+            : Video::whereNotNull('video_path')->orderBy('id')->get()->map(fn (Video $video) => [
                 "#{$video->id} {$video->title}",
                 Storage::disk('local')->path($video->video_path),
             ]);

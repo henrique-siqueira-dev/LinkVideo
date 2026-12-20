@@ -1,0 +1,68 @@
+name: linkvideo-e2e
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+    environment:
+      APP_KEY: ${E2E_APP_KEY:?}
+      APP_ENV: testing
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:${E2E_PORT:-8046}
+      APP_LOCALE: pt_BR
+      MASTER_PASSWORD: ${E2E_PASSWORD:?}
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: linkvideo
+      DB_USERNAME: linkvideo
+      DB_PASSWORD: INSECURE-e2e
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      VIDEO_STORAGE: noxem
+      NOXEM_API_KEY: INSECURE-e2e
+      NOXEM_API_URL: http://noxem:9000/api
+    ports:
+      - "127.0.0.1:${E2E_PORT:-8046}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+      noxem:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/up > /dev/null || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  noxem:
+    image: node:22-alpine
+    command: ["node", "/noxem-fake.mjs"]
+    environment:
+      PUBLIC_URL: http://127.0.0.1:${E2E_NOXEM_PORT:-9046}
+    volumes:
+      - ./e2e/noxem-fake.mjs:/noxem-fake.mjs:ro
+    ports:
+      - "127.0.0.1:${E2E_NOXEM_PORT:-9046}:9000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/controle > /dev/null || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: linkvideo
+      MARIADB_USER: linkvideo
+      MARIADB_PASSWORD: INSECURE-e2e
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60

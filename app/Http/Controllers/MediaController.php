@@ -4,26 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Models\Video;
 use App\Support\CoverImage;
+use App\Support\Noxem\NoxemCover;
+use App\Support\VideoStream;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Entrega capa e vídeo apenas para usuários logados. Os arquivos ficam em
- * storage/app/private, fora da pasta pública. O BinaryFileResponse responde
- * a requisições Range, o que permite avançar/voltar o vídeo no player.
- */
 class MediaController extends Controller
 {
-    public function stream(Video $video): BinaryFileResponse
+    public function stream(Video $video): Response
     {
-        return $this->file($video->video_path, $video->video_mime, [
+        return VideoStream::respond($video, fn () => $this->file($video->video_path, $video->video_mime, [
             'Cache-Control' => 'private, no-transform',
-        ]);
+        ]));
     }
 
-    public function cover(Video $video): BinaryFileResponse
+    public function cover(Video $video, NoxemCover $noxemCover): Response
     {
-        return $this->file(CoverImage::path($video->cover_path), null, [
+        $coverPath = $noxemCover->path($video);
+
+        if (! $coverPath) {
+            return CoverImage::placeholder();
+        }
+
+        return $this->file(CoverImage::path($coverPath), null, [
             'Cache-Control' => 'private, max-age=2592000',
         ]);
     }

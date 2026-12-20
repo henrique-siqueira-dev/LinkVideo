@@ -5,27 +5,24 @@ namespace App\Http\Controllers;
 use App\Models\Video;
 use App\Models\VideoDailyView;
 use App\Support\CoverImage;
+use App\Support\Noxem\NoxemCover;
+use App\Support\Noxem\NoxemPlayback;
 use App\Support\ProtectedMedia;
+use App\Support\VideoStream;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Link fixo de cada filme (…/filme/{slug}): abre o player direto, sem login.
- * Qualquer pessoa com o link assiste (é o link usado na resposta automática do WhatsApp).
- * O que se protege é o arquivo: sem botão de baixar, sem clique direito, e o endereço
- * do vídeo é assinado, expira e é recusado se aberto numa aba (ver ProtectedMedia).
- */
 class FilmController extends Controller
 {
-    public function show(Request $request, string $slug): Response
+    public function show(Request $request, string $slug, NoxemPlayback $noxem): Response
     {
         $video = $this->find($slug);
 
-        // Conta a visualização: uma por IP em cada filme. Não conta prévia de robôs nem o master conferindo pelo painel.
         if (! VideoDailyView::isBot($request) && ! $request->user()?->isMaster()) {
             VideoDailyView::record($video, $request);
         }
+
+        $noxem->refresh($video);
 
         $response = response()->view('film.watch', [
             'video' => $video,
@@ -39,22 +36,28 @@ class FilmController extends Controller
         return $response;
     }
 
-    public function stream(Request $request, string $slug): BinaryFileResponse
+    public function stream(Request $request, string $slug): Response
     {
         $video = $this->authorizeMedia($request, $slug);
 
-        return ProtectedMedia::file($video->video_path, [
+        return VideoStream::respond($video, fn () => ProtectedMedia::file($video->video_path, [
             'Content-Type' => $video->video_mime,
             'Content-Disposition' => 'inline',
             'Cache-Control' => 'private, no-store, no-transform',
-        ]);
+        ]));
     }
 
-    public function cover(Request $request, string $slug): BinaryFileResponse
+    public function cover(Request $request, string $slug, NoxemCover $noxemCover): Response
     {
         $video = $this->authorizeMedia($request, $slug);
 
-        return ProtectedMedia::file(CoverImage::path($video->cover_path), ['Cache-Control' => 'private, max-age=3600']);
+        $coverPath = $noxemCover->path($video);
+
+        if (! $coverPath) {
+            return CoverImage::placeholder();
+        }
+
+        return ProtectedMedia::file(CoverImage::path($coverPath), ['Cache-Control' => 'private, max-age=3600']);
     }
 
     private function find(string $slug): Video

@@ -3,22 +3,16 @@
 namespace App\Support;
 
 use GdImage;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
-/**
- * Versão leve da capa (JPEG de até 1080 px de largura) para a tela do link e as listas
- * abrirem rápido: uma capa de celular pode ter vários MB. Gerada na primeira vez e
- * guardada em covers/otimizadas/. Sem GD (ou se algo falhar) entrega a capa original.
- */
 class CoverImage
 {
     private const MAX_WIDTH = 1080;
 
-    /** Abaixo disso a capa já é leve: não vale a pena gerar outra. */
     private const LIGHT_BYTES = 250 * 1024;
 
-    /** Imagens maiores que isso (em pixels) não são abertas, para não estourar a memória do PHP. */
     private const MAX_PIXELS = 16_000_000;
 
     private const DIRECTORY = 'covers/otimizadas';
@@ -52,12 +46,18 @@ class CoverImage
         }
     }
 
-    /** Apaga a versão leve (capa trocada ou vídeo excluído). */
     public static function forget(?string $coverPath): void
     {
         if ($coverPath) {
             Storage::disk('local')->delete(static::optimizedPath($coverPath));
         }
+    }
+
+    public static function placeholder(): Response
+    {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 160"><rect width="90" height="160" fill="#14141b"/><path d="M38 68v24l20-12z" fill="#383846"/></svg>';
+
+        return response($svg, 200, ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'no-store']);
     }
 
     private static function optimizedPath(string $coverPath): string
@@ -78,7 +78,6 @@ class CoverImage
             return null;
         }
 
-        // Foto de celular vem "deitada" com a rotação no EXIF; sem como ler, mantém a original.
         $orientation = 1;
         if ($isJpeg) {
             if (! function_exists('exif_read_data')) {
@@ -104,7 +103,6 @@ class CoverImage
         $targetWidth = min($width, self::MAX_WIDTH);
         $targetHeight = (int) round($height * $targetWidth / $width);
 
-        // Fundo escuro para capas PNG/WEBP com transparência.
         $target = imagecreatetruecolor($targetWidth, $targetHeight);
         imagefill($target, 0, 0, imagecolorallocate($target, 11, 11, 16));
         imagecopyresampled($target, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);

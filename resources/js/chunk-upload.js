@@ -1,15 +1,13 @@
 import axios from 'axios';
+import { discardNoxemUpload, uploadToNoxem } from './noxem-upload';
 
-/** Tentativas por parte antes de desistir (queda de conexão, erro do servidor ou parte com defeito). */
 const MAX_ATTEMPTS = 5;
 
-/** Sem resposta do navegador sobre o vídeo nesse tempo, segue sem a conferência local. */
 const READ_TIMEOUT_MS = 15000;
 
 export function uuid() {
     if (window.crypto?.randomUUID) return window.crypto.randomUUID();
 
-    // crypto.randomUUID só existe em HTTPS/localhost.
     return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
         (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16),
     );
@@ -25,11 +23,6 @@ export function formatBytes(bytes) {
     return `${bytes.toLocaleString('pt-BR', { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
 }
 
-/**
- * Lê duração (segundos), largura e altura do arquivo local antes do envio, e confere se
- * este navegador consegue abrir o vídeo. problem: 'unreadable' (não abriu), 'no-picture'
- * (abriu só o som: codec sem suporte, normalmente HEVC) ou null.
- */
 export function readVideoInfo(file) {
     return new Promise((resolve) => {
         const video = document.createElement('video');
@@ -44,7 +37,6 @@ export function readVideoInfo(file) {
             URL.revokeObjectURL(url);
             resolve(value);
         };
-        // Alguns navegadores (iPhone) não carregam nada sem toque na tela: segue sem conferir.
         const timer = setTimeout(() => done({ duration: null, width: null, height: null, problem: null }), READ_TIMEOUT_MS);
 
         video.preload = 'metadata';
@@ -61,7 +53,6 @@ export function readVideoInfo(file) {
     });
 }
 
-/** SHA-256 da parte, para o servidor conferir se chegou igual. Só existe em HTTPS/localhost. */
 async function sha256(blob) {
     if (!window.crypto?.subtle) return null;
     const digest = await window.crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
@@ -73,7 +64,6 @@ async function postWithRetry(url, form, signal, onProgress) {
         try {
             return await axios.post(url, form, { signal, onUploadProgress: (e) => onProgress(e.loaded) });
         } catch (error) {
-            // 409: a parte chegou com defeito e vale reenviar. Outros 4xx não adianta repetir.
             const status = error.response?.status;
             const retryable = !status || status >= 500 || status === 409;
             if (signal?.aborted || attempt >= MAX_ATTEMPTS || !retryable) throw error;
@@ -82,12 +72,16 @@ async function postWithRetry(url, form, signal, onProgress) {
     }
 }
 
-/**
- * Envia o arquivo em partes para /uploads/chunk. onProgress recebe a porcentagem (0–99).
- * Devolve a resposta final do servidor: { token, warnings, convert, info }.
- * Se falhar, o erro leva error.resume ({ uploadId, next, total }) para continuar de onde parou.
- */
-export async function uploadInChunks(file, { url, chunkSize }, onProgress, signal, resume = null) {
+export function uploadVideo(file, config, onProgress, signal, resume = null) {
+    const upload = config.driver === 'noxem' ? uploadToNoxem : uploadInChunks;
+    return upload(file, config, onProgress, signal, resume);
+}
+
+export function discardUpload(config, resume) {
+    if (config.driver === 'noxem' && resume) discardNoxemUpload(config, resume);
+}
+
+async function uploadInChunks(file, { url, chunkSize }, onProgress, signal, resume = null) {
     const total = Math.ceil(file.size / chunkSize);
     const state = { uploadId: resume?.uploadId ?? uuid(), next: resume?.next ?? 0, total };
 
@@ -122,11 +116,6 @@ export async function uploadInChunks(file, { url, chunkSize }, onProgress, signa
     throw new Error('O envio terminou sem confirmação do servidor.');
 }
 
-/**
- * Classifica um erro do envio em partes.
- * kind: 'file' (o arquivo não serve: escolher outro), 'upload' (o envio falhou: tentar de novo)
- * ou 'session' (precisa entrar de novo). resumable: dá para continuar de onde parou.
- */
 export function describeUploadError(error) {
     const status = error.response?.status;
     const data = error.response?.data ?? {};
@@ -140,6 +129,13 @@ export function describeUploadError(error) {
     }
     if (data.errors?.chunk) {
         return { kind: 'upload', message: data.errors.chunk[0], resumable: false };
+    }
+    if (error.storageStatus) {
+        return {
+            kind: 'upload',
+            message: `O armazenamento da Noxem Cloud recusou o vídeo (erro ${error.storageStatus})${part}.`,
+            resumable: true,
+        };
     }
     if (status === 413) {
         return {
@@ -155,8 +151,14 @@ export function describeUploadError(error) {
             resumable: true,
         };
     }
+    if (status === 503 && data.retry) {
+        return { kind: 'upload', message: data.message, resumable: Boolean(error.resume) };
+    }
     if (status >= 500) {
-        return { kind: 'upload', message: `O servidor falhou ao receber o vídeo (erro ${status})${part}.`, resumable: true };
+        return { kind: 'upload', message: `O servidor falhou ao receber o vídeo (erro ${status})${part}.`, resumable: Boolean(error.resume) };
+    }
+    if (!status && error.isAxiosError && !error.resume) {
+        return { kind: 'upload', message: 'A conexão caiu antes de começar o envio. Confira a internet e tente de novo.', resumable: false };
     }
     if (!status && error.resume) {
         return {
@@ -169,7 +171,6 @@ export function describeUploadError(error) {
     return { kind: 'upload', message: data.message ?? error.message ?? 'O envio do vídeo falhou.', resumable: false };
 }
 
-/** Mensagem amigável para um erro ao salvar o cadastro. */
 export function uploadErrorMessage(error) {
     if (error.response?.status === 419) return 'Sua sessão expirou. Recarregue a página e entre novamente.';
     return (

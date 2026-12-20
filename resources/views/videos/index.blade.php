@@ -4,9 +4,20 @@
             <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">Gerenciar vídeos</h1>
             <p class="mt-1 text-sm text-zinc-400">Cadastre os vídeos e copie o link fixo de cada um para enviar ou colocar na resposta automática.</p>
         </div>
-        <a href="{{ route('videos.create') }}" class="btn btn-primary self-start sm:self-auto">
-            <x-icon name="plus" class="size-4" /> Novo vídeo
-        </a>
+        <div class="flex flex-wrap gap-2">
+            @if ($canImport)
+                <form method="POST" action="{{ route('videos.import') }}" x-data="{ busy: false }" @submit="busy = true" @pageshow.window="busy = false">
+                    @csrf
+                    <button class="btn btn-secondary whitespace-nowrap" :disabled="busy" title="Cadastra aqui os vídeos prontos que estão na Noxem e faltam nesta lista">
+                        <x-icon name="refresh" class="size-4" ::class="busy && 'animate-spin'" />
+                        <span x-text="busy ? 'Importando...' : 'Importar da Noxem'">Importar da Noxem</span>
+                    </button>
+                </form>
+            @endif
+            <a href="{{ route('videos.create') }}" class="btn btn-primary whitespace-nowrap">
+                <x-icon name="plus" class="size-4" /> Novo vídeo
+            </a>
+        </div>
     </div>
 
     <div class="mt-6">
@@ -15,11 +26,19 @@
 
     <div class="card mt-6 overflow-hidden">
         @if ($storage['count'] > 0)
-            <div class="flex items-center gap-2 border-b border-ink-700 bg-ink-850/60 px-4 py-2.5 text-xs text-zinc-400">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-ink-700 bg-ink-850/60 px-4 py-2.5 text-xs text-zinc-400">
                 <x-icon name="database" class="size-4 text-brand-400" />
                 Espaço usado no servidor pelos vídeos e capas:
                 <strong class="text-zinc-200">{{ $storage['used'] }}</strong>
                 <span class="text-zinc-600">({{ $storage['count'] }} {{ $storage['count'] === 1 ? 'vídeo' : 'vídeos' }})</span>
+                @if ($storage['noxem'])
+                    <span class="text-ink-600">•</span>
+                    Na Noxem Cloud:
+                    <strong class="text-zinc-200">{{ $storage['noxem']['used'] }}</strong>
+                    @if ($storage['noxem']['cap'])
+                        <span class="text-zinc-600">de {{ $storage['noxem']['cap'] }}</span>
+                    @endif
+                @endif
             </div>
         @endif
 
@@ -32,12 +51,12 @@
                 <table class="w-full min-w-[640px] text-left text-sm">
                     <thead class="border-b border-ink-700 bg-ink-850 text-xs uppercase tracking-wide text-zinc-500">
                         <tr>
-                            <th class="px-3 py-3 font-semibold">Vídeo</th>
-                            <th class="hidden px-3 py-3 font-semibold 2xl:table-cell">Tipo</th>
-                            <th class="hidden px-3 py-3 font-semibold 2xl:table-cell">Duração</th>
-                            <th class="px-3 py-3 font-semibold">Espaço</th>
-                            <th class="hidden px-3 py-3 font-semibold 2xl:table-cell">Cadastro</th>
-                            <th class="px-3 py-3 font-semibold">Visualizações</th>
+                            <x-sort-header column="titulo" label="Vídeo" :sort="$sort" :direction="$direction" :filters="$filters" />
+                            <x-sort-header column="tipo" label="Tipo" :sort="$sort" :direction="$direction" :filters="$filters" class="hidden 2xl:table-cell" />
+                            <x-sort-header column="duracao" label="Duração" :sort="$sort" :direction="$direction" :filters="$filters" class="hidden 2xl:table-cell" />
+                            <x-sort-header column="espaco" label="Espaço" :sort="$sort" :direction="$direction" :filters="$filters" />
+                            <x-sort-header column="cadastro" label="Cadastro" :sort="$sort" :direction="$direction" :filters="$filters" class="hidden 2xl:table-cell" />
+                            <x-sort-header column="visualizacoes" label="Visualizações" :sort="$sort" :direction="$direction" :filters="$filters" />
                             <th class="px-3 py-3 text-right font-semibold">Ações</th>
                         </tr>
                     </thead>
@@ -50,14 +69,32 @@
                                         <div class="min-w-0">
                                             <p class="max-w-64 truncate font-semibold text-white">{{ $video->title }}</p>
                                             <p class="max-w-64 truncate text-xs text-zinc-500">{{ $video->video_original_name }}</p>
+                                            @if ($video->noxem_video_id)
+                                                @php
+                                                    [$noxemLabel, $noxemClasses] = match ($video->noxem_status) {
+                                                        'ready' => ['Noxem Cloud', 'bg-emerald-500/15 text-emerald-300'],
+                                                        'failed' => ['Noxem · falhou', 'bg-brand-500/15 text-brand-300'],
+                                                        default => ['Noxem · preparando', 'bg-sky-500/15 text-sky-300'],
+                                                    };
+                                                @endphp
+                                                <span class="mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $noxemClasses }}"
+                                                      title="{{ $video->noxem_status === 'failed' ? $video->noxem_error : 'Vídeo guardado e entregue pela Noxem Cloud' }}">{{ $noxemLabel }}</span>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
                                 <td class="hidden px-3 py-3 text-zinc-300 2xl:table-cell">{{ $video->genre->label() }}</td>
                                 <td class="hidden px-3 py-3 text-zinc-300 2xl:table-cell">{{ $video->formattedDuration() ?? '—' }}</td>
-                                <td class="px-3 py-3 whitespace-nowrap text-zinc-300" title="Vídeo {{ $video->formattedSize() }} + capa">
-                                    {{ $video->formattedDiskUsage() }}
-                                </td>
+                                @if ($video->noxemSize() > 0)
+                                    <td class="px-3 py-3 whitespace-nowrap text-zinc-300" title="Vídeo {{ $video->formattedSize() }} na Noxem Cloud + capa {{ $video->formattedDiskUsage() }} no servidor">
+                                        {{ $video->formattedSize() }}
+                                        <span class="block text-xs text-zinc-600">na Noxem</span>
+                                    </td>
+                                @else
+                                    <td class="px-3 py-3 whitespace-nowrap text-zinc-300" title="Vídeo {{ $video->formattedSize() }} + capa">
+                                        {{ $video->formattedDiskUsage() }}
+                                    </td>
+                                @endif
                                 <td class="hidden px-3 py-3 text-zinc-400 2xl:table-cell">
                                     {{ $video->created_at->format('d/m/Y') }}
                                     @if ($video->user)
@@ -85,7 +122,7 @@
                                             <x-icon name="pencil" class="size-4" />
                                         </a>
                                         <form method="POST" action="{{ route('videos.destroy', $video) }}"
-                                              onsubmit="return confirm(@js('Excluir “'.$video->title.'”? O arquivo de vídeo e a capa serão apagados e o link fixo para de funcionar.'))">
+                                              onsubmit="return confirm(@js($video->deleteWarning()))">
                                             @csrf
                                             @method('DELETE')
                                             <button class="btn btn-ghost px-2.5 py-1.5 hover:text-brand-400" title="Excluir vídeo">

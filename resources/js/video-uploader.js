@@ -1,16 +1,11 @@
-import { describeUploadError, formatBytes, readVideoInfo, uploadInChunks } from './chunk-upload';
+import { describeUploadError, discardUpload, formatBytes, readVideoInfo, uploadVideo } from './chunk-upload';
 import { acceptList, precheckProblem, uploadProblem, warningProblem } from './video-problem';
 
-/**
- * Envia o vídeo em partes para /uploads/chunk e guarda o token devolvido
- * no input hidden "video_token" do formulário. Se o arquivo tiver defeito, o envio cair
- * ou o formato puder não tocar, abre o modal de problema e pede outro arquivo ou reenvio.
- */
 export function videoUploader(config) {
     const accept = acceptList(config.extensions);
 
     return {
-        status: config.token ? 'done' : 'idle', // idle | uploading | done | error
+        status: config.token ? 'done' : 'idle',
         token: config.token ?? '',
         name: config.name ?? '',
         size: config.size ?? 0,
@@ -54,7 +49,6 @@ export function videoUploader(config) {
             return null;
         },
 
-        /** Arquivo novo: confere no navegador e envia. */
         async start(file) {
             this.cancel();
 
@@ -66,7 +60,7 @@ export function videoUploader(config) {
 
             Object.assign(this, { name: file.name, size: file.size, token: '', progress: 0, error: '', status: 'uploading' });
             const info = await readVideoInfo(file);
-            if (this.name !== file.name || this.status !== 'uploading') return; // trocou ou cancelou enquanto conferia
+            if (this.name !== file.name || this.status !== 'uploading') return;
             this.duration = info.duration ?? '';
             this.width = info.width ?? '';
             this.height = info.height ?? '';
@@ -76,13 +70,12 @@ export function videoUploader(config) {
                 const answer = await this.$store.videoProblem.ask(precheckProblem(file, info.problem, { accept }));
                 if (answer.action === 'file') return this.start(answer.file);
                 if (answer.action !== 'accept') return this.fail('Escolha outro arquivo de vídeo.');
-                accepted = true; // já sabe que pode não tocar: não pergunta de novo no fim
+                accepted = true;
             }
 
             return this.send(file, { accepted });
         },
 
-        /** Envia (ou continua enviando) o arquivo e trata o resultado. */
         async send(file, { resume = null, accepted = false } = {}) {
             const controller = new AbortController();
             this.controller = controller;
@@ -90,7 +83,7 @@ export function videoUploader(config) {
             this.error = '';
 
             try {
-                const result = await uploadInChunks(file, config, (pct) => (this.progress = pct), controller.signal, resume);
+                const result = await uploadVideo(file, config, (pct) => (this.progress = pct), controller.signal, resume);
                 this.controller = null;
 
                 if (result.warnings?.length && !accepted) {
@@ -99,7 +92,6 @@ export function videoUploader(config) {
                     if (answer.action !== 'accept') return this.fail(result.warnings[0]);
                 }
 
-                // O servidor leu do arquivo o que o navegador não conseguiu (ex.: HEVC no Chrome).
                 this.duration = this.duration || (result.info?.duration ?? '');
                 this.width = this.width || (result.info?.width ?? '');
                 this.height = this.height || (result.info?.height ?? '');
@@ -113,7 +105,9 @@ export function videoUploader(config) {
                 const problem = describeUploadError(error);
                 this.fail(problem.message);
                 const answer = await this.$store.videoProblem.ask(uploadProblem(file, problem, { accept }));
-                if (answer.action === 'retry') return this.send(file, { resume: problem.resumable ? error.resume : null, accepted });
+                const resume = answer.action === 'retry' && problem.resumable ? error.resume : null;
+                if (!resume) discardUpload(config, error.resume);
+                if (answer.action === 'retry') return this.send(file, { resume, accepted });
                 if (answer.action === 'file') return this.start(answer.file);
             }
         },
@@ -142,6 +136,7 @@ export function videoUploader(config) {
 
         reset() {
             this.cancel();
+            if (this.token) discardUpload(config, { token: this.token });
             Object.assign(this, { status: 'idle', token: '', name: '', size: 0, duration: '', width: '', height: '', progress: 0, error: '' });
         },
     };

@@ -1,6 +1,4 @@
-# Usado pela imagem de produção (docker/prod/Dockerfile).
 .git
-.github
 .claude
 .env
 .env.*
@@ -17,7 +15,8 @@ storage/framework/views/*
 storage/logs/*
 bootstrap/cache/*.php
 tests
-docs
+e2e
+test-results
 deploy
 database/sql
 docker/php

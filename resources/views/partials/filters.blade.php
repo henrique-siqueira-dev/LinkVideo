@@ -1,5 +1,8 @@
-{{-- Barra de busca/filtros compartilhada entre a biblioteca e o gerenciamento. --}}
 <form method="GET" class="flex flex-col gap-3 sm:flex-row sm:items-center">
+    @isset($sort)
+        <input type="hidden" name="sort" value="{{ $sort }}">
+        <input type="hidden" name="dir" value="{{ $direction }}">
+    @endisset
     <div class="relative flex-1">
         <x-icon name="search" class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
         <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Buscar por título..." class="field-input pl-10">
