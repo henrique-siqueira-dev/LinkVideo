@@ -4,15 +4,18 @@ services:
       context: .
       dockerfile: docker/prod/Dockerfile
     restart: unless-stopped
+    expose:
+      - "8080"
     mem_limit: 1536m
     cpus: 1.5
     pids_limit: 512
     environment:
+      SERVICE_FQDN_APP_8080:
       APP_NAME: "${APP_NAME:-linkVideo}"
       APP_ENV: production
       APP_KEY: ${APP_KEY:?gere a APP_KEY (base64:...)}
       APP_DEBUG: "false"
-      APP_URL: ${APP_URL:?informe o endereço público com https}
+      APP_URL: ${SERVICE_FQDN_APP}
       APP_LOCALE: pt_BR
       APP_FALLBACK_LOCALE: en
       APP_FAKER_LOCALE: pt_BR
@@ -20,6 +23,7 @@ services:
       BCRYPT_ROUNDS: "12"
 
       MASTER_PASSWORD: ${MASTER_PASSWORD:?defina a senha inicial dos masters}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
 
       LOG_CHANNEL: stack
       LOG_STACK: daily,stderr
@@ -28,11 +32,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-warning}
 
       DB_CONNECTION: mysql
-      DB_HOST: db
+      DB_HOST: mysql
       DB_PORT: "3306"
       DB_DATABASE: ${DB_DATABASE:-linkvideo}
-      DB_USERNAME: ${DB_USERNAME:-linkvideo}
-      DB_PASSWORD: ${DB_PASSWORD:?defina uma senha longa para o banco}
+      DB_USERNAME: ${SERVICE_USER_MYSQL}
+      DB_PASSWORD: ${SERVICE_PASSWORD_MYSQL}
 
       SESSION_DRIVER: database
       SESSION_LIFETIME: "120"
@@ -60,19 +64,19 @@ services:
 
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
     volumes:
-      - storage:/var/www/html/storage
+      - linkvideo-storage:/var/www/html/storage/app
     depends_on:
-      db:
+      mysql:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/up > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up > /dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 90s
 
-  db:
-    image: mariadb:10.11
+  mysql:
+    image: mysql:8.4
     restart: unless-stopped
     mem_limit: 1g
     cpus: 1
@@ -80,22 +84,20 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
-      - --skip-log-bin
-      - --innodb-buffer-pool-size=128M
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?defina a senha do root do banco}
-      MARIADB_DATABASE: ${DB_DATABASE:-linkvideo}
-      MARIADB_USER: ${DB_USERNAME:-linkvideo}
-      MARIADB_PASSWORD: ${DB_PASSWORD:?defina uma senha longa para o banco}
+      MYSQL_DATABASE: ${DB_DATABASE:-linkvideo}
+      MYSQL_USER: ${SERVICE_USER_MYSQL}
+      MYSQL_PASSWORD: ${SERVICE_PASSWORD_MYSQL}
+      MYSQL_ROOT_PASSWORD: ${SERVICE_PASSWORD_MYSQLROOT}
     volumes:
-      - dbdata:/var/lib/mysql
+      - linkvideo-mysql:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
-      interval: 5s
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
       timeout: 5s
-      retries: 60
+      retries: 10
       start_period: 30s
 
 volumes:
-  storage:
-  dbdata:
+  linkvideo-storage:
+  linkvideo-mysql:

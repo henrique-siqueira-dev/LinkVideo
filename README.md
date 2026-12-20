@@ -10,7 +10,7 @@ Dashboard onde usuários **master** cadastram vídeos (título, capa, descriçã
 
 ### Regras principais
 
-- **Papéis**: `master` (gerencia vídeos) e `user` (só assiste). Os dois masters vêm do seeder / SQL de instalação (`config/linkvideo.php`).
+- **Papéis**: `master` (gerencia vídeos) e `user` (só assiste). Os masters e o administrador vêm do seeder / SQL de instalação (`config/linkvideo.php`).
 - **Upload em partes**: o navegador envia o vídeo em pedaços de 8 MB (`VIDEO_CHUNK_MB`), que o servidor junta em `storage/app/private/uploads-tmp`. Assim o vídeo não fica limitado ao `upload_max_filesize` da hospedagem. Se o PHP aceitar menos que 8 MB, a parte diminui sozinha. Limite do vídeo: `VIDEO_MAX_MB` (4 GB).
 - **Vídeos protegidos**: vídeos e capas ficam em `storage/app/private` (fora da internet) e são entregues por rota com login. O player consegue avançar/voltar (respostas `206 Partial Content`).
 - O conteúdo é conferido pelo tipo real do arquivo (não só pela extensão). Formato recomendado: **MP4 (H.264)**. `.mov` do iPhone em HEVC pode não tocar no Chrome.
@@ -22,7 +22,7 @@ Dashboard onde usuários **master** cadastram vídeos (título, capa, descriçã
 make build
 ```
 
-Cria o `.env` (com `APP_KEY` e `MASTER_PASSWORD` aleatórias), sobe os containers, instala as dependências, cria as tabelas e os masters e compila o CSS/JS. Entre com um dos e-mails de `config/linkvideo.php` e a `MASTER_PASSWORD` gravada no `.env`.
+Cria o `.env` (com `APP_KEY`, `MASTER_PASSWORD` e `ADMIN_PASSWORD` aleatórias), sobe os containers, instala as dependências, cria as tabelas e os masters e compila o CSS/JS. Entre com um dos e-mails de `config/linkvideo.php` e a `MASTER_PASSWORD` gravada no `.env`, ou com `admin@linkvideo.com` e a `ADMIN_PASSWORD`.
 
 | Serviço | Endereço |
 |---|---|
@@ -67,7 +67,14 @@ O primeiro comando envia; o segundo, rodado quando os vídeos já aparecem como 
 
 ## Publicar no Coolify (VPS)
 
-Imagem de produção em `docker/prod/` e serviços em `compose.coolify.yaml` (Build Pack "Docker Compose"). O sistema fica na raiz do domínio, com HTTPS do Coolify, banco MariaDB e os vídeos num volume.
+Imagem de produção em `docker/prod/` e serviços em `compose.coolify.yaml` (Build Pack "Docker Compose"). O sistema fica na raiz do domínio, com HTTPS do Coolify, banco MySQL 8.4 e os vídeos num volume. Os volumes `linkvideo-mysql` e `linkvideo-storage` guardam os dados de produção: não renomeie nem apague.
+
+| Variável | Origem |
+|---|---|
+| `APP_KEY`, `MASTER_PASSWORD`, `NOXEM_API_KEY` | obrigatórias, preenchidas no painel |
+| `ADMIN_PASSWORD` | senha de `admin@linkvideo.com`; vazia, o administrador não é criado |
+| `SERVICE_FQDN_APP`, `SERVICE_USER_MYSQL`, `SERVICE_PASSWORD_MYSQL`, `SERVICE_PASSWORD_MYSQLROOT` | geradas pelo Coolify |
+| `VIDEO_STORAGE`, `NOXEM_API_URL`, `DB_DATABASE`, `LOG_LEVEL`, `VIDEO_MAX_MB`, `VIDEO_BATCH_MAX_MB`, `COVER_MAX_KB`, `VIDEO_CHUNK_MB` | opcionais, já têm padrão |
 
 ## Publicar online (hospedagem com FTP)
 
@@ -87,7 +94,7 @@ bash scripts/gerar-pacote-deploy.sh
 
 Ele cria em `deploy/dist/`: a pasta `ENVIAR-POR-FTP/` (espelho do servidor, já com `.env` e `APP_KEY` nova), os mesmos arquivos em dois zips (sem `.env`) e `linkvideo-instalacao.sql`.
 
-1. **Banco** (só na primeira instalação): crie o banco e o usuário no painel; no phpMyAdmin importe `linkvideo-instalacao.sql` (já traz os dois masters).
+1. **Banco** (só na primeira instalação): crie o banco e o usuário no painel; no phpMyAdmin importe `linkvideo-instalacao.sql` (já traz os masters).
 2. **`.env`**: preencha `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` em `ENVIAR-POR-FTP/linkvideo/.env` (no Finder, `Cmd+Shift+.` mostra arquivos ocultos).
 3. **FTP** (com "mostrar arquivos ocultos" ligado): arraste `ENVIAR-POR-FTP/linkvideo` para `/home/a/agenciajohncode/` e o **conteúdo** de `ENVIAR-POR-FTP/www/sistemas/linkvideo/` para `www/sistemas/linkvideo/`.
 4. **Permissões (775)**: `linkvideo/storage/` (com subpastas) e `linkvideo/bootstrap/cache/`.

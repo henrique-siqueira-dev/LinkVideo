@@ -20,7 +20,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" pdo_mysql zip gd exif bcmath opcache \
-    && a2enmod rewrite headers
+    && a2enmod rewrite headers \
+    && printf 'Listen 8080\n' > /etc/apache2/ports.conf
 
 COPY docker/prod/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/prod/php.ini /usr/local/etc/php/conf.d/zz-linkvideo.ini

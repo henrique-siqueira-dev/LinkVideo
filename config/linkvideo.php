@@ -8,6 +8,10 @@ return [
 
     'master_password' => env('MASTER_PASSWORD'),
 
+    'admin' => ['name' => 'Admin', 'email' => 'admin@linkvideo.com'],
+
+    'admin_password' => env('ADMIN_PASSWORD'),
+
     'video_storage' => env('VIDEO_STORAGE', 'local'),
 
     'uploads' => [

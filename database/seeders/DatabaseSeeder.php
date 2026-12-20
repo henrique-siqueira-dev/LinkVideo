@@ -11,24 +11,38 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $password = config('linkvideo.master_password');
+        $masterPassword = config('linkvideo.master_password');
 
-        if (blank($password)) {
+        if (blank($masterPassword)) {
             throw new RuntimeException('Defina MASTER_PASSWORD no .env antes de rodar o seeder.');
         }
 
         foreach (config('linkvideo.masters') as $master) {
-            $user = User::firstOrNew(['email' => $master['email']]);
-
-            // Só define a senha na criação, para não sobrescrever uma senha trocada depois.
-            if (! $user->exists) {
-                $user->password = $password;
-                $user->email_verified_at = now();
-            }
-
-            $user->name = $user->name ?: $master['name'];
-            $user->role = UserRole::Master;
-            $user->save();
+            $this->ensureMaster($master, $masterPassword);
         }
+
+        $adminPassword = config('linkvideo.admin_password');
+
+        if (blank($adminPassword)) {
+            $this->command?->warn('ADMIN_PASSWORD vazia: o administrador não foi criado.');
+
+            return;
+        }
+
+        $this->ensureMaster(config('linkvideo.admin'), $adminPassword);
+    }
+
+    private function ensureMaster(array $account, string $initialPassword): void
+    {
+        $user = User::firstOrNew(['email' => $account['email']]);
+
+        if (! $user->exists) {
+            $user->password = $initialPassword;
+            $user->email_verified_at = now();
+        }
+
+        $user->name = $user->name ?: $account['name'];
+        $user->role = UserRole::Master;
+        $user->save();
     }
 }

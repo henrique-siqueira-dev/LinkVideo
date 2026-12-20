@@ -56,7 +56,6 @@ class AccessTest extends TestCase
         $master = User::factory()->master()->create();
 
         $this->actingAs($master)->get('/dashboard')->assertOk()->assertSee('Visualizações por dia')->assertSee('Configurações')->assertDontSee('Usuários')->assertDontSee('Financeiro');
-        // Usuários saiu do menu lateral; o acesso fica em Configurações.
         $this->actingAs($master)->get('/configuracoes')->assertOk()->assertSee(route('members.index'));
         $this->actingAs($master)->get('/videos')->assertOk()->assertDontSee('>Valor<', false)->assertDontSee('>Classif.<', false);
         $this->actingAs($master)->get('/videos/create')->assertOk()->assertSee('Classificação indicativa');
@@ -67,6 +66,15 @@ class AccessTest extends TestCase
         config(['app.url' => 'https://www.agenciajohncode.com.br/sistemas/linkvideo']);
         $this->app->getProvider(AppServiceProvider::class)->boot();
 
+        $this->assertStringStartsWith('https://', route('login'));
+    }
+
+    public function test_app_url_without_scheme_becomes_https(): void
+    {
+        config(['app.url' => 'linkvideo.exemplo.com']);
+        $this->app->getProvider(AppServiceProvider::class)->boot();
+
+        $this->assertSame('https://linkvideo.exemplo.com', config('app.url'));
         $this->assertStringStartsWith('https://', route('login'));
     }
 }

@@ -18,3 +18,4 @@ fill_if_empty() {
 
 fill_if_empty APP_KEY "base64:$(openssl rand -base64 32)"
 fill_if_empty MASTER_PASSWORD "$(openssl rand -hex 12)"
+fill_if_empty ADMIN_PASSWORD "$(openssl rand -hex 12)"
